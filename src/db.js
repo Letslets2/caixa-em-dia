@@ -1,0 +1,43 @@
+// db.js: conecta ao banco de dados e cria as tabelas.
+//
+// Usamos o libSQL (@libsql/client), compatível com SQLite:
+// - no computador, o banco é um arquivo (ex.: file:data/caixa.db)
+// - nos testes, o banco fica só na memória (:memory:) e some no fim
+// - no deploy, a mesma biblioteca pode apontar para um banco na nuvem
+
+const { createClient } = require('@libsql/client');
+
+const CATEGORIAS = ['Alimentos', 'Bebidas', 'Quentinhas', 'Descartáveis', 'Gás', 'Outros'];
+const FORMAS_PAGAMENTO = ['dinheiro', 'pix', 'cartao', 'boleto'];
+
+// Monta a lista para o CHECK do SQL: 'Alimentos', 'Bebidas', ...
+const listaSql = (valores) => valores.map((v) => `'${v}'`).join(', ');
+
+async function criarBanco(url) {
+  const db = createClient({ url });
+
+  // Datas ficam como texto no formato AAAA-MM-DD (ex.: 2026-12-01).
+  // Valores ficam em centavos inteiros (R$ 340,50 = 34050).
+  // Os CHECKs são uma última barreira: mesmo que a API deixe passar algo errado,
+  // o banco recusa.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS despesas (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      descricao        TEXT    NOT NULL,
+      categoria        TEXT    NOT NULL CHECK (categoria IN (${listaSql(CATEGORIAS)})),
+      estabelecimento  TEXT    NOT NULL,
+      valor_centavos   INTEGER NOT NULL CHECK (valor_centavos > 0),
+      data_compra      TEXT    NOT NULL,
+      forma_pagamento  TEXT    NOT NULL CHECK (forma_pagamento IN (${listaSql(FORMAS_PAGAMENTO)})),
+      cartao           TEXT,
+      vencimento       TEXT,
+      pago             INTEGER NOT NULL DEFAULT 0 CHECK (pago IN (0, 1)),
+      data_pagamento   TEXT,
+      criado_em        TEXT    NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  return db;
+}
+
+module.exports = { criarBanco, CATEGORIAS, FORMAS_PAGAMENTO };

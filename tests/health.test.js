@@ -2,7 +2,16 @@
 // sem precisar ligar o servidor (por isso app.js e server.js são separados).
 
 const request = require('supertest');
-const app = require('../src/app');
+const { criarApp } = require('../src/app');
+const { criarBanco } = require('../src/db');
+
+let app;
+
+// Antes de cada teste: um banco novo, vazio, só na memória.
+beforeEach(async () => {
+  const db = await criarBanco(':memory:');
+  app = criarApp({ db });
+});
 
 describe('GET /health', () => {
   it('responde 200 com status ok', async () => {
