@@ -1,0 +1,14 @@
+# Dependências (baixadas com npm install)
+node_modules/
+
+# Variáveis de ambiente: podem ter senhas e chaves
+.env
+
+# Banco de dados local: terá os dados REAIS do comércio, nunca vai para o GitHub
+*.sqlite
+*.db
+data/
+
+# Logs e cobertura de testes
+*.log
+coverage/
