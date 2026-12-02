@@ -1,11 +1,14 @@
-// app.js: DEFINE o que a API faz (as rotas).
+// app.js: monta a API, ligando as camadas: repositório -> serviço -> rotas.
 // Não liga o servidor; isso fica no server.js. Assim os testes usam o app sem abrir uma porta.
 //
 // criarApp recebe o banco de fora (injeção de dependência):
-// o server.js passa o banco real e os testes passam um banco em memória.
+// o server.js passa o banco real e os testes passam um banco em memória (ou um banco falso).
 
 const express = require('express');
+const { criarDespesasRepositorio } = require('./repositorios/despesasRepositorio');
+const { criarDespesasServico } = require('./servicos/despesasServico');
 const { criarRotasDespesas } = require('./rotas/despesas');
+const { ErroDaAplicacao } = require('./erros');
 
 function criarApp({ db }) {
   const app = express();
@@ -19,12 +22,36 @@ function criarApp({ db }) {
     res.status(200).json({ status: 'ok' });
   });
 
-  // Todas as rotas que começam com /despesas ficam no arquivo rotas/despesas.js.
-  app.use('/despesas', criarRotasDespesas(db));
+  // Liga as camadas de despesas: o repositório fala com o banco,
+  // o serviço aplica as regras e as rotas cuidam do HTTP.
+  const despesasServico = criarDespesasServico(criarDespesasRepositorio(db));
+  app.use('/despesas', criarRotasDespesas(despesasServico));
 
   // Qualquer rota que não foi definida acima cai aqui: 404 (não encontrado).
   app.use((req, res) => {
     res.status(404).json({ erro: 'Rota não encontrada' });
+  });
+
+  // Tratador central de erros: todo erro lançado nas rotas ou no serviço chega aqui.
+  // O Express reconhece este middleware por ter 4 parâmetros (erro, req, res, next).
+  // eslint-disable-next-line no-unused-vars
+  app.use((erro, req, res, next) => {
+    // Erros conhecidos do sistema (validação 400, não encontrado 404, conflito 409).
+    if (erro instanceof ErroDaAplicacao) {
+      const corpo = { erro: erro.message };
+      if (erro.detalhes) corpo.detalhes = erro.detalhes;
+      return res.status(erro.status).json(corpo);
+    }
+
+    // JSON mal formado no corpo da requisição (ex.: falta uma aspa).
+    if (erro.type === 'entity.parse.failed') {
+      return res.status(400).json({ erro: 'JSON inválido no corpo da requisição' });
+    }
+
+    // Qualquer outro erro é inesperado: registra o detalhe no log do servidor
+    // e devolve uma mensagem genérica (não expõe detalhes internos para quem chamou).
+    console.error(erro);
+    res.status(500).json({ erro: 'Erro interno do servidor' });
   });
 
   return app;

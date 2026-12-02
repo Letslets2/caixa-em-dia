@@ -1,114 +1,52 @@
-// rotas/despesas.js: as rotas REST de despesas.
+// rotas/despesas.js: a camada HTTP de despesas.
 //
-// Neste bloco a lógica fica direto nas rotas, para o fluxo ficar visível num lugar só.
-// No bloco 3, vamos separar em camadas (rota -> serviço -> repositório) e adicionar validação.
+// As rotas só fazem três coisas: ler a requisição, chamar o serviço e devolver a resposta.
+// Regras do negócio ficam no serviço; SQL fica no repositório.
+// Se o serviço lançar um erro, o Express 5 o envia sozinho para o tratador central do app.js.
 
 const express = require('express');
+const { ErroDeValidacao } = require('../erros');
 
-// Data de hoje no formato AAAA-MM-DD, no fuso do computador.
-function hoje() {
-  const d = new Date();
-  const mes = String(d.getMonth() + 1).padStart(2, '0');
-  const dia = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mes}-${dia}`;
+// O id da URL chega como texto ("7"); só aceitamos números inteiros positivos.
+function lerId(req) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new ErroDeValidacao(['id deve ser um número inteiro positivo']);
+  }
+  return id;
 }
 
-// O banco guarda "pago" como 0 ou 1; para quem usa a API, devolvemos true/false.
-function formatar(linha) {
-  return { ...linha, pago: linha.pago === 1 };
-}
-
-// Recebe o banco por parâmetro (injeção de dependência): o servidor passa o banco real
-// e os testes passam um banco em memória.
-function criarRotasDespesas(db) {
+function criarRotasDespesas(servico) {
   const router = express.Router();
 
-  async function buscarPorId(id) {
-    const resultado = await db.execute({ sql: 'SELECT * FROM despesas WHERE id = ?', args: [id] });
-    return resultado.rows[0];
-  }
-
-  // POST /despesas: cadastra uma despesa.
+  // POST /despesas: cadastra uma despesa -> 201 Created
   router.post('/', async (req, res) => {
-    const { descricao, categoria, estabelecimento, valor_centavos, forma_pagamento, cartao, vencimento } = req.body;
-    const data_compra = req.body.data_compra || hoje();
-
-    // Regra do negócio: boleto nasce pendente; dinheiro, Pix e cartão já saem pagos.
-    const pago = forma_pagamento === 'boleto' ? 0 : 1;
-    const data_pagamento = pago ? data_compra : null;
-
-    // Os "?" são parâmetros: o valor nunca é colado direto no SQL (evita SQL injection).
-    const resultado = await db.execute({
-      sql: `INSERT INTO despesas
-              (descricao, categoria, estabelecimento, valor_centavos, data_compra,
-               forma_pagamento, cartao, vencimento, pago, data_pagamento)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [descricao, categoria, estabelecimento, valor_centavos, data_compra,
-        forma_pagamento, cartao ?? null, vencimento ?? null, pago, data_pagamento],
-    });
-
-    const criada = await buscarPorId(Number(resultado.lastInsertRowid));
-    res.status(201).json(formatar(criada));
+    const despesa = await servico.cadastrar(req.body ?? {});
+    res.status(201).json(despesa);
   });
 
-  // GET /despesas: lista as despesas. Filtro opcional: ?status=pendente ou ?status=paga
+  // GET /despesas?status=pendente|paga: lista as despesas -> 200
   router.get('/', async (req, res) => {
-    let sql = 'SELECT * FROM despesas';
-    const args = [];
-
-    if (req.query.status === 'pendente') {
-      sql += ' WHERE pago = ?';
-      args.push(0);
-    } else if (req.query.status === 'paga') {
-      sql += ' WHERE pago = ?';
-      args.push(1);
-    }
-
-    sql += ' ORDER BY data_compra DESC, id DESC';
-    const resultado = await db.execute({ sql, args });
-    res.status(200).json(resultado.rows.map(formatar));
+    res.status(200).json(await servico.listar(req.query.status));
   });
 
-  // GET /despesas/:id: mostra uma despesa.
+  // GET /despesas/:id: mostra uma despesa -> 200
   router.get('/:id', async (req, res) => {
-    const despesa = await buscarPorId(req.params.id);
-    if (!despesa) {
-      return res.status(404).json({ erro: 'Despesa não encontrada' });
-    }
-    res.status(200).json(formatar(despesa));
+    res.status(200).json(await servico.buscar(lerId(req)));
   });
 
-  // PATCH /despesas/:id/pagar: marca um boleto como pago.
+  // PATCH /despesas/:id/pagar: marca como paga -> 200
   router.patch('/:id/pagar', async (req, res) => {
-    const despesa = await buscarPorId(req.params.id);
-    if (!despesa) {
-      return res.status(404).json({ erro: 'Despesa não encontrada' });
-    }
-    if (despesa.pago === 1) {
-      // 409 Conflict: o pedido conflita com o estado atual (já está paga).
-      return res.status(409).json({ erro: 'Despesa já está paga' });
-    }
-
-    const data_pagamento = req.body?.data_pagamento || hoje();
-    await db.execute({
-      sql: 'UPDATE despesas SET pago = 1, data_pagamento = ? WHERE id = ?',
-      args: [data_pagamento, req.params.id],
-    });
-
-    res.status(200).json(formatar(await buscarPorId(req.params.id)));
+    res.status(200).json(await servico.pagar(lerId(req), req.body?.data_pagamento));
   });
 
-  // DELETE /despesas/:id: apaga uma despesa.
+  // DELETE /despesas/:id: apaga -> 204 No Content
   router.delete('/:id', async (req, res) => {
-    const resultado = await db.execute({ sql: 'DELETE FROM despesas WHERE id = ?', args: [req.params.id] });
-    if (resultado.rowsAffected === 0) {
-      return res.status(404).json({ erro: 'Despesa não encontrada' });
-    }
-    // 204 No Content: deu certo e não há nada para devolver.
+    await servico.apagar(lerId(req));
     res.status(204).end();
   });
 
   return router;
 }
 
-module.exports = { criarRotasDespesas, hoje };
+module.exports = { criarRotasDespesas };

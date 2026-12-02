@@ -1,7 +1,7 @@
 const request = require('supertest');
 const { criarApp } = require('../src/app');
 const { criarBanco } = require('../src/db');
-const { hoje } = require('../src/rotas/despesas');
+const { hoje } = require('../src/utils/datas');
 
 let app;
 
