@@ -52,6 +52,12 @@ npm test
 | PUT | `/fechamentos/:data` | Registra ou corrige o caixa do dia (cartão, Pix e dinheiro) |
 | GET | `/fechamentos?mes=AAAA-MM` | Lista os fechamentos do mês |
 | GET | `/resumo?mes=AAAA-MM` | Entradas, saídas por categoria e lucro do mês |
+| POST | `/faturas` | Cadastra a fatura de um cartão (lembrete de pagamento) |
+| GET | `/faturas?status=pendente\|paga` | Lista as faturas, em ordem de vencimento |
+| GET | `/faturas/:id` | Mostra uma fatura |
+| PATCH | `/faturas/:id/pagar` | Marca uma fatura como paga |
+| DELETE | `/faturas/:id` | Apaga uma fatura |
+| GET | `/contas-a-pagar` | Boletos e faturas pendentes, com vencidas e próximas do vencimento em destaque |
 
 Exemplo de despesa:
 
@@ -68,7 +74,9 @@ Exemplo de despesa:
 
 **Regras:** boleto nasce pendente; dinheiro, Pix e cartão nascem pagos. Valores em centavos e datas no formato AAAA-MM-DD.
 
-**Lucro do mês** = entradas (fechamentos de caixa) − saídas (despesas pela data da compra). Pode ser negativo.
+**Lucro do mês** = entradas (fechamentos de caixa) − saídas (despesas pela data da compra). Pode ser negativo. Faturas de cartão não entram no lucro.
+
+**Contas a pagar:** cada conta vem com os dias até o vencimento e uma situação: `vencida` (já passou), `vence_em_breve` (de hoje até 7 dias) ou `em_dia`.
 
 ## Planejamento
 
@@ -76,7 +84,7 @@ Exemplo de despesa:
 - [x] Banco de dados e contas a pagar
 - [x] Validação, camadas e tratamento de erros
 - [x] Caixa do dia e lucro do mês
-- [ ] Faturas dos cartões e lista de contas a pagar
+- [x] Faturas dos cartões e lista de contas a pagar
 - [ ] Senha de acesso e testes automáticos no GitHub (CI)
 - [ ] Tela mobile-first
 - [ ] Lançamento por texto livre com IA local (Ollama)
@@ -93,3 +101,6 @@ Exemplo de despesa:
 - **Lucro por regime de competência**: a compra no cartão conta no mês em que foi feita; a fatura é só um lembrete de pagamento.
 - **Fechamento com PUT na data**: cada dia tem um único fechamento; enviar de novo corrige em vez de duplicar (idempotência).
 - **Total do caixa calculado, não guardado**: evita que o total fique diferente da soma de cartão, Pix e dinheiro.
+- **Contas a pagar com `UNION ALL`**: boletos e faturas ficam em tabelas diferentes, mas o banco junta e ordena as duas numa lista só.
+- **Diferença de dias em UTC**: no horário local um dia pode ter 23 ou 25 horas (horário de verão), o que faria a conta errar por um dia.
+- **Data de hoje como parâmetro**: a regra de "vencida / vence em breve" recebe a data de hoje, então os testes simulam qualquer dia, inclusive os limites (0, 7 e 8 dias).

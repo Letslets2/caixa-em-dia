@@ -31,4 +31,25 @@ function ehMesValido(texto) {
   return typeof texto === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(texto);
 }
 
-module.exports = { hoje, ehDataValida, mesAtual, ehMesValido };
+const UM_DIA_EM_MS = 24 * 60 * 60 * 1000;
+
+// Converte 'AAAA-MM-DD' em milissegundos em UTC (meia-noite, sem fuso horário).
+// Usamos UTC porque no horário local um dia pode ter 23 ou 25 horas (horário de verão),
+// e aí a conta "diferença / 24h" pode errar por um dia.
+function paraUTC(texto) {
+  const [ano, mes, dia] = texto.split('-').map(Number);
+  return Date.UTC(ano, mes - 1, dia);
+}
+
+// Quantos dias vão de uma data até outra. Negativo se "ate" for antes de "de".
+// Ex.: diasEntre('2026-12-02', '2026-12-05') = 3; diasEntre('2026-12-02', '2026-11-30') = -2.
+function diasEntre(de, ate) {
+  return Math.round((paraUTC(ate) - paraUTC(de)) / UM_DIA_EM_MS);
+}
+
+// Soma (ou subtrai, se negativo) dias a uma data. Ex.: somarDias('2026-12-30', 3) = '2027-01-02'.
+function somarDias(data, dias) {
+  return new Date(paraUTC(data) + dias * UM_DIA_EM_MS).toISOString().slice(0, 10);
+}
+
+module.exports = { hoje, ehDataValida, mesAtual, ehMesValido, diasEntre, somarDias };

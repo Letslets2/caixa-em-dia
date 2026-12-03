@@ -50,6 +50,20 @@ async function criarBanco(url) {
     )
   `);
 
+  // Faturas dos cartões: só LEMBRETE de pagamento. Não entram no lucro, porque cada compra
+  // no cartão já foi lançada como despesa no dia em que foi feita (regime de competência).
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS faturas (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      cartao          TEXT    NOT NULL,
+      valor_centavos  INTEGER NOT NULL CHECK (valor_centavos > 0),
+      vencimento      TEXT    NOT NULL,
+      pago            INTEGER NOT NULL DEFAULT 0 CHECK (pago IN (0, 1)),
+      data_pagamento  TEXT,
+      criado_em       TEXT    NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
   return db;
 }
 

@@ -5,16 +5,7 @@
 // Se o serviço lançar um erro, o Express 5 o envia sozinho para o tratador central do app.js.
 
 const express = require('express');
-const { ErroDeValidacao } = require('../erros');
-
-// O id da URL chega como texto ("7"); só aceitamos números inteiros positivos.
-function lerId(req) {
-  const id = Number(req.params.id);
-  if (!Number.isInteger(id) || id <= 0) {
-    throw new ErroDeValidacao(['id deve ser um número inteiro positivo']);
-  }
-  return id;
-}
+const { lerId } = require('./lerId');
 
 function criarRotasDespesas(servico) {
   const router = express.Router();

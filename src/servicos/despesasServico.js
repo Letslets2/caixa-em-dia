@@ -8,13 +8,7 @@
 const { CATEGORIAS, FORMAS_PAGAMENTO } = require('../db');
 const { ErroDeValidacao, ErroNaoEncontrado, ErroDeConflito } = require('../erros');
 const { hoje, ehDataValida } = require('../utils/datas');
-
-const TAMANHO_MAXIMO_TEXTO = 200;
-
-// Texto obrigatório: precisa ser texto, não pode ser vazio nem só espaços.
-function textoPreenchido(valor) {
-  return typeof valor === 'string' && valor.trim() !== '';
-}
+const { textoPreenchido, problemaNoTexto, ehStatusValido } = require('../utils/validacao');
 
 // Confere os dados de uma despesa nova e devolve a lista de problemas (vazia = tudo certo).
 // É uma função "pura": não acessa banco nem HTTP, por isso é fácil de testar sozinha.
@@ -22,11 +16,8 @@ function validarDespesa(dados) {
   const erros = [];
 
   for (const campo of ['descricao', 'estabelecimento']) {
-    if (!textoPreenchido(dados[campo])) {
-      erros.push(`${campo} é obrigatório`);
-    } else if (dados[campo].trim().length > TAMANHO_MAXIMO_TEXTO) {
-      erros.push(`${campo} deve ter no máximo ${TAMANHO_MAXIMO_TEXTO} caracteres`);
-    }
+    const problema = problemaNoTexto(campo, dados[campo]);
+    if (problema) erros.push(problema);
   }
 
   if (!CATEGORIAS.includes(dados.categoria)) {
@@ -87,7 +78,7 @@ function criarDespesasServico(repositorio) {
   }
 
   async function listar(status) {
-    if (status !== undefined && status !== 'pendente' && status !== 'paga') {
+    if (!ehStatusValido(status)) {
       throw new ErroDeValidacao(['status deve ser "pendente" ou "paga"']);
     }
     return repositorio.listar(status);
