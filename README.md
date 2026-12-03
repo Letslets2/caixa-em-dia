@@ -49,6 +49,9 @@ npm test
 | GET | `/despesas/:id` | Mostra uma despesa |
 | PATCH | `/despesas/:id/pagar` | Marca um boleto como pago |
 | DELETE | `/despesas/:id` | Apaga uma despesa |
+| PUT | `/fechamentos/:data` | Registra ou corrige o caixa do dia (cartão, Pix e dinheiro) |
+| GET | `/fechamentos?mes=AAAA-MM` | Lista os fechamentos do mês |
+| GET | `/resumo?mes=AAAA-MM` | Entradas, saídas por categoria e lucro do mês |
 
 Exemplo de despesa:
 
@@ -65,12 +68,15 @@ Exemplo de despesa:
 
 **Regras:** boleto nasce pendente; dinheiro, Pix e cartão nascem pagos. Valores em centavos e datas no formato AAAA-MM-DD.
 
+**Lucro do mês** = entradas (fechamentos de caixa) − saídas (despesas pela data da compra). Pode ser negativo.
+
 ## Planejamento
 
 - [x] Servidor, rota de saúde e testes
 - [x] Banco de dados e contas a pagar
 - [x] Validação, camadas e tratamento de erros
-- [ ] Caixa do dia e lucro do mês
+- [x] Caixa do dia e lucro do mês
+- [ ] Faturas dos cartões e lista de contas a pagar
 - [ ] Senha de acesso e testes automáticos no GitHub (CI)
 - [ ] Tela mobile-first
 - [ ] Lançamento por texto livre com IA local (Ollama)
@@ -85,3 +91,5 @@ Exemplo de despesa:
 - **SQLite**: o sistema é usado por poucas pessoas em um comércio pequeno; não exige servidor de banco e simplifica testes e deploy. Como o SQL está isolado no repositório, migrar para MySQL ou PostgreSQL mexeria só nessa camada.
 - **Banco injetado no app**: os testes usam um banco em memória (e um banco falso para simular falhas), sem tocar nos dados reais.
 - **Lucro por regime de competência**: a compra no cartão conta no mês em que foi feita; a fatura é só um lembrete de pagamento.
+- **Fechamento com PUT na data**: cada dia tem um único fechamento; enviar de novo corrige em vez de duplicar (idempotência).
+- **Total do caixa calculado, não guardado**: evita que o total fique diferente da soma de cartão, Pix e dinheiro.

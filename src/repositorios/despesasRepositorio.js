@@ -60,7 +60,21 @@ function criarDespesasRepositorio(db) {
     return resultado.rowsAffected > 0;
   }
 
-  return { buscarPorId, inserir, listar, marcarComoPaga, apagar };
+  // Soma as despesas do mês por categoria, pela DATA DA COMPRA (regime de competência):
+  // a compra no cartão conta no mês em que foi feita, mesmo que a fatura seja paga depois.
+  async function somarPorCategoriaNoMes(mes) {
+    const resultado = await db.execute({
+      sql: `SELECT categoria, SUM(valor_centavos) AS total
+            FROM despesas
+            WHERE data_compra LIKE ?
+            GROUP BY categoria
+            ORDER BY total DESC`,
+      args: [`${mes}-%`],
+    });
+    return resultado.rows;
+  }
+
+  return { buscarPorId, inserir, listar, marcarComoPaga, apagar, somarPorCategoriaNoMes };
 }
 
 module.exports = { criarDespesasRepositorio };

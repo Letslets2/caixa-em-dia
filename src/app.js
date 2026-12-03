@@ -8,6 +8,11 @@ const express = require('express');
 const { criarDespesasRepositorio } = require('./repositorios/despesasRepositorio');
 const { criarDespesasServico } = require('./servicos/despesasServico');
 const { criarRotasDespesas } = require('./rotas/despesas');
+const { criarFechamentosRepositorio } = require('./repositorios/fechamentosRepositorio');
+const { criarFechamentosServico } = require('./servicos/fechamentosServico');
+const { criarRotasFechamentos } = require('./rotas/fechamentos');
+const { criarResumoServico } = require('./servicos/resumoServico');
+const { criarRotasResumo } = require('./rotas/resumo');
 const { ErroDaAplicacao } = require('./erros');
 
 function criarApp({ db }) {
@@ -24,8 +29,12 @@ function criarApp({ db }) {
 
   // Liga as camadas de despesas: o repositório fala com o banco,
   // o serviço aplica as regras e as rotas cuidam do HTTP.
-  const despesasServico = criarDespesasServico(criarDespesasRepositorio(db));
-  app.use('/despesas', criarRotasDespesas(despesasServico));
+  const despesasRepositorio = criarDespesasRepositorio(db);
+  const fechamentosRepositorio = criarFechamentosRepositorio(db);
+
+  app.use('/despesas', criarRotasDespesas(criarDespesasServico(despesasRepositorio)));
+  app.use('/fechamentos', criarRotasFechamentos(criarFechamentosServico(fechamentosRepositorio)));
+  app.use('/resumo', criarRotasResumo(criarResumoServico({ despesasRepositorio, fechamentosRepositorio })));
 
   // Qualquer rota que não foi definida acima cai aqui: 404 (não encontrado).
   app.use((req, res) => {

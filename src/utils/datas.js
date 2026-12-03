@@ -21,4 +21,14 @@ function ehDataValida(texto) {
   return data.getFullYear() === ano && data.getMonth() === mes - 1 && data.getDate() === dia;
 }
 
-module.exports = { hoje, ehDataValida };
+// Mês atual no formato AAAA-MM (ex.: 2026-12).
+function mesAtual() {
+  return hoje().slice(0, 7);
+}
+
+// Confere se o texto é um mês no formato AAAA-MM (ex.: '2026-12'; '2026-13' não é).
+function ehMesValido(texto) {
+  return typeof texto === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(texto);
+}
+
+module.exports = { hoje, ehDataValida, mesAtual, ehMesValido };

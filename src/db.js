@@ -37,6 +37,19 @@ async function criarBanco(url) {
     )
   `);
 
+  // Fechamento do caixa: um por dia. A data é a chave primária, então o próprio banco
+  // impede dois fechamentos no mesmo dia. O total NÃO é guardado: é calculado
+  // (cartão + Pix + dinheiro) para nunca ficar diferente da soma.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS fechamentos (
+      data               TEXT    PRIMARY KEY,
+      cartao_centavos    INTEGER NOT NULL CHECK (cartao_centavos >= 0),
+      pix_centavos       INTEGER NOT NULL CHECK (pix_centavos >= 0),
+      dinheiro_centavos  INTEGER NOT NULL CHECK (dinheiro_centavos >= 0),
+      atualizado_em      TEXT    NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
   return db;
 }
 
