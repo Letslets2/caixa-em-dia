@@ -41,6 +41,14 @@ class ErroDeConflito extends ErroDaAplicacao {
   }
 }
 
+// 503: a IA (Ollama) está desligada, demorou demais ou respondeu algo inválido.
+// O resto do sistema continua funcionando normalmente sem ela.
+class ErroDaIA extends ErroDaAplicacao {
+  constructor(mensagem) {
+    super(mensagem, 503);
+  }
+}
+
 module.exports = {
-  ErroDaAplicacao, ErroDeValidacao, ErroNaoAutorizado, ErroNaoEncontrado, ErroDeConflito,
+  ErroDaAplicacao, ErroDeValidacao, ErroNaoAutorizado, ErroNaoEncontrado, ErroDeConflito, ErroDaIA,
 };

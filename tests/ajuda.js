@@ -15,8 +15,8 @@ const autenticacaoDeTeste = {
 };
 
 // App sem login feito, com banco novo em memória (ou o banco passado).
-async function criarAppDeTeste({ db } = {}) {
-  return criarApp({ db: db ?? await criarBanco(':memory:'), autenticacao: autenticacaoDeTeste });
+async function criarAppDeTeste({ db, ia } = {}) {
+  return criarApp({ db: db ?? await criarBanco(':memory:'), autenticacao: autenticacaoDeTeste, ia });
 }
 
 // App com login feito: api.get('/rota') já manda o cabeçalho Authorization.

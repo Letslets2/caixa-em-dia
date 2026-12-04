@@ -24,6 +24,7 @@ Feitas primeiro para o celular. Prints do modo demonstração, com **dados fict�
 - **bcrypt + JWT**: senha de acesso guardada só como hash e login por token
 - **Jest + supertest**: testes de unidade e de integração
 - **GitHub Actions**: roda os testes automaticamente a cada envio (CI)
+- **Ollama + Qwen 3 (4B)**: IA que roda no próprio computador, para lançar despesas escrevendo uma frase
 
 ## Arquitetura
 
@@ -35,7 +36,7 @@ Serviço     → regras do negócio e validação
 Repositório → acesso ao banco (todo o SQL fica aqui)
 ```
 
-Erros são tratados em um único lugar: validação responde **400**, falta de login **401**, recurso inexistente **404**, conflito **409**, excesso de tentativas de login **429** e falhas inesperadas **500**, sem expor detalhes internos.
+Erros são tratados em um único lugar: validação responde **400**, falta de login **401**, recurso inexistente **404**, conflito **409**, excesso de tentativas de login **429**, IA indisponível **503** e falhas inesperadas **500**, sem expor detalhes internos.
 
 ## Como rodar
 
@@ -54,6 +55,14 @@ Abra `http://localhost:3000` no navegador (ou no celular, pelo IP do computador 
 ```bash
 npm run demo
 ```
+
+**IA (opcional):** instale o [Ollama](https://ollama.com) e baixe o modelo. Com o Ollama ligado, aparece na aba Lançar o campo "Escreva do seu jeito". Sem ele, o sistema funciona normalmente e o campo fica escondido.
+
+```bash
+ollama pull qwen3:4b
+```
+
+Para usar outro modelo ou outro endereço, defina `OLLAMA_MODELO` e `OLLAMA_URL` no `.env`.
 
 ## Acesso
 
@@ -83,6 +92,8 @@ npm test
 | PATCH | `/faturas/:id/pagar` | Marca uma fatura como paga |
 | DELETE | `/faturas/:id` | Apaga uma fatura |
 | GET | `/contas-a-pagar` | Boletos e faturas pendentes, com vencidas e próximas do vencimento em destaque |
+| GET | `/ia/status` | Diz se a IA está ligada e qual modelo usa |
+| POST | `/ia/interpretar` | Transforma uma frase (`{ "texto": "gás 125 no pix" }`) numa proposta de despesa ou fatura, sem salvar |
 
 Exemplo de despesa:
 
@@ -101,6 +112,8 @@ Exemplo de despesa:
 
 **Lucro do mês** = entradas (fechamentos de caixa) − saídas (despesas pela data da compra). Pode ser negativo. Faturas de cartão não entram no lucro.
 
+**Preencher com IA:** a resposta traz a `proposta` (os campos do formulário), `avisos` (o que faltou, ex.: "Escolha a categoria") e `metricas` (modelo, tempo e tokens). Nada é salvo: a pessoa confere na tela e toca em Salvar.
+
 **Contas a pagar:** cada conta vem com os dias até o vencimento e uma situação: `vencida` (já passou), `vence_em_breve` (de hoje até 7 dias) ou `em_dia`.
 
 ## Planejamento
@@ -112,7 +125,8 @@ Exemplo de despesa:
 - [x] Faturas dos cartões e lista de contas a pagar
 - [x] Senha de acesso e testes automáticos no GitHub (CI)
 - [x] Tela mobile-first
-- [ ] Lançamento por texto livre com IA local (Ollama)
+- [x] Lançamento por texto livre com IA local (Ollama)
+- [ ] Resumo do mês explicado pela IA
 - [ ] Agente para perguntas sobre as finanças
 
 ## Decisões técnicas
@@ -137,3 +151,9 @@ Exemplo de despesa:
 - **Reais para centavos pelo texto**: "340,50" é separado na vírgula e vira 34050, sem multiplicar por 100 (em ponto flutuante, 0,29 × 100 dá 28,999...). As funções de formato rodam no navegador e nos testes do Jest.
 - **Proteção contra XSS**: textos digitados entram na página só com `textContent` (nunca `innerHTML`) e o cabeçalho Content-Security-Policy só permite scripts do próprio servidor.
 - **Data de hoje como parâmetro**: a regra de "vencida / vence em breve" recebe a data de hoje, então os testes simulam qualquer dia, inclusive os limites (0, 7 e 8 dias).
+- **IA local (Ollama)**: os dados financeiros não saem do computador e não há custo por uso. O modelo de 4B parâmetros roda no processador de um notebook comum.
+- **A IA extrai, o código calcula**: o modelo só separa o que foi dito ("ontem", "dia 15", "340"); datas, centavos e validação são feitos em JavaScript, que não erra conta. Um valor que a IA inventar fora das opções válidas é descartado e vira aviso.
+- **Resposta em formato fixo (JSON Schema)**: o Ollama obriga o modelo a responder exatamente no formato pedido, com categorias e formas de pagamento limitadas às opções do sistema. Temperatura 0 deixa a resposta previsível.
+- **Humano no circuito**: a IA só preenche o formulário; quem confere e salva é a pessoa.
+- **Provedor de IA como interface**: o serviço depende de `gerarJSON` e `estaDisponivel`, não do Ollama. Os testes usam um provedor falso, rápidos e sem IA instalada; trocar de provedor mexe num arquivo só.
+- **Sistema funciona sem IA**: se o Ollama estiver desligado, a API responde 503 com uma mensagem clara e a tela esconde o campo.

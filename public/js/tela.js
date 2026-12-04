@@ -135,6 +135,7 @@
     $('botao-sair').hidden = false;
     abrirAba('aba-contas');
     carregarSugestoes();
+    verificarIA();
   }
 
   function abrirAba(idAba) {
@@ -338,15 +339,95 @@
 
   // ---------- Lançar: despesa ou fatura ----------
 
-  for (const botao of document.querySelectorAll('.alternador-botao')) {
-    botao.addEventListener('click', () => {
-      for (const outro of document.querySelectorAll('.alternador-botao')) {
-        const ativo = outro === botao;
-        outro.setAttribute('aria-pressed', String(ativo));
-        $(outro.dataset.form).hidden = !ativo;
-      }
-    });
+  function mostrarFormulario(idForm) {
+    for (const botao of document.querySelectorAll('.alternador-botao')) {
+      const ativo = botao.dataset.form === idForm;
+      botao.setAttribute('aria-pressed', String(ativo));
+      $(botao.dataset.form).hidden = !ativo;
+    }
   }
+
+  for (const botao of document.querySelectorAll('.alternador-botao')) {
+    botao.addEventListener('click', () => mostrarFormulario(botao.dataset.form));
+  }
+
+  // ---------- IA: preencher o formulário a partir de uma frase ----------
+
+  // Só mostra o cartão da IA se ela estiver ligada (o sistema funciona sem ela).
+  async function verificarIA() {
+    try {
+      const { corpo } = await Api.chamar('GET', '/ia/status');
+      $('bloco-ia').hidden = !corpo.disponivel;
+    } catch {
+      $('bloco-ia').hidden = true;
+    }
+  }
+
+  function situacaoIA(texto, tipo = '') {
+    $('ia-situacao').textContent = texto;
+    $('ia-situacao').className = `ia-situacao ${tipo}`;
+  }
+
+  // Depois de salvar, a frase e a mensagem da IA saem (para não confundir com o próximo lançamento).
+  function limparIA() {
+    $('ia-texto').value = '';
+    situacaoIA('');
+  }
+
+  function marcarOpcao(nome, valor) {
+    const opcao = document.querySelector(`input[name="${nome}"][value="${valor}"]`);
+    if (opcao) opcao.checked = true;
+  }
+
+  // Coloca a proposta da IA no formulário. A pessoa confere e toca em Salvar.
+  function preencherComProposta(proposta) {
+    const campo = (valor) => valor ?? '';
+
+    if (proposta.tipo === 'fatura') {
+      mostrarFormulario('form-fatura');
+      $('fatura-cartao').value = campo(proposta.cartao);
+      $('fatura-valor').value = proposta.valor_centavos ? centavosParaCampo(proposta.valor_centavos) : '';
+      $('fatura-vencimento').value = campo(proposta.vencimento);
+      return;
+    }
+
+    mostrarFormulario('form-despesa');
+    prepararFormDespesa();
+    $('despesa-valor').value = proposta.valor_centavos ? centavosParaCampo(proposta.valor_centavos) : '';
+    if (proposta.categoria) marcarOpcao('categoria', proposta.categoria);
+    $('despesa-descricao').value = campo(proposta.descricao);
+    $('despesa-estabelecimento').value = campo(proposta.estabelecimento);
+    if (proposta.forma_pagamento) marcarOpcao('forma_pagamento', proposta.forma_pagamento);
+    $('despesa-formas').dispatchEvent(new Event('change')); // mostra o campo de cartão ou de vencimento
+    $('despesa-cartao').value = campo(proposta.cartao);
+    $('despesa-vencimento').value = campo(proposta.vencimento);
+    $('despesa-data').value = proposta.data_compra || hojeIso();
+  }
+
+  $('botao-ia').addEventListener('click', async () => {
+    const texto = $('ia-texto').value.trim();
+    if (!texto) {
+      situacaoIA('Escreva o que comprou. Ex.: gás 125 no pix', 'ia-aviso');
+      return;
+    }
+
+    $('botao-ia').disabled = true;
+    situacaoIA('Pensando… leva uns 20 segundos (a primeira vez do dia pode levar 1 minuto).', 'ia-pensando');
+    try {
+      const { corpo } = await Api.chamar('POST', '/ia/interpretar', { texto });
+      preencherComProposta(corpo.proposta);
+      const segundos = (corpo.metricas.duracao_ms / 1000).toFixed(1).replace('.', ',');
+      if (corpo.avisos.length) {
+        situacaoIA(`Preenchi o que entendi (${segundos} s). Complete: ${corpo.avisos.join(', ').toLowerCase()}.`, 'ia-aviso');
+      } else {
+        situacaoIA(`Pronto (${segundos} s)! Confira os campos abaixo e toque em Salvar.`, 'ia-ok');
+      }
+    } catch (erro) {
+      situacaoIA(erro.message, 'ia-aviso');
+    } finally {
+      $('botao-ia').disabled = false;
+    }
+  });
 
   criarChips($('despesa-categorias'), 'categoria', CATEGORIAS.map((c) => ({ valor: c, rotulo: c })));
   criarChips($('despesa-formas'), 'forma_pagamento', FORMAS_PAGAMENTO);
@@ -403,6 +484,7 @@
           ? `Boleto de ${centavosParaReais(valor)} salvo ✓ (vence ${dataParaBr(despesa.vencimento)})`
           : `Despesa de ${centavosParaReais(valor)} salva ✓`);
         prepararFormDespesa();
+        limparIA();
         carregarSugestoes();
         $('despesa-valor').focus();
       } catch (erro) {
@@ -430,6 +512,7 @@
         await Api.chamar('POST', '/faturas', fatura);
         mostrarAviso(`Fatura ${fatura.cartao} salva ✓ (vence ${dataParaBr(fatura.vencimento)})`);
         form.reset();
+        limparIA();
         carregarSugestoes();
       } catch (erro) {
         mostrarErros($('erro-fatura'), problemasDoErro(erro));

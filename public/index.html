@@ -62,6 +62,15 @@
     <section id="aba-lancar" class="aba" aria-labelledby="titulo-lancar" hidden>
       <h2 id="titulo-lancar" class="titulo-secao">Lançar</h2>
 
+      <!-- IA: só aparece se a IA estiver ligada. Ela PREENCHE o formulário; quem salva é a pessoa. -->
+      <div class="cartao cartao-ia" id="bloco-ia" hidden>
+        <label for="ia-texto">✨ Escreva do seu jeito</label>
+        <textarea id="ia-texto" rows="2" maxlength="500"
+          placeholder="Ex.: comprei 340 de carne no frigorífico, boleto pra dia 15"></textarea>
+        <button type="button" id="botao-ia" class="botao-ia">Preencher com IA</button>
+        <p class="ia-situacao" id="ia-situacao" aria-live="polite"></p>
+      </div>
+
       <div class="alternador" role="group" aria-label="O que lançar">
         <button type="button" class="alternador-botao" data-form="form-despesa" aria-pressed="true">Despesa</button>
         <button type="button" class="alternador-botao" data-form="form-fatura" aria-pressed="false">Fatura do cartão</button>

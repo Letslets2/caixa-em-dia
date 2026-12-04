@@ -4,6 +4,7 @@
 const fs = require('fs');
 const { criarBanco } = require('./db');
 const { criarApp } = require('./app');
+const { criarProvedorOllama } = require('./ia/provedorOllama');
 
 // Lê o arquivo .env (se existir) para as variáveis de ambiente.
 // No deploy, as variáveis costumam ser definidas direto no serviço de hospedagem, sem .env.
@@ -19,12 +20,17 @@ const PORT = process.env.PORT || 3000;
 // Banco local: arquivo data/caixa.db (a pasta data/ está no .gitignore e nunca vai para o GitHub).
 const DATABASE_URL = process.env.DATABASE_URL || 'file:data/caixa.db';
 
+// IA local (Ollama). Se o Ollama estiver desligado, só as funções de IA ficam indisponíveis.
+const OLLAMA_URL = process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
+const OLLAMA_MODELO = process.env.OLLAMA_MODELO || 'qwen3:4b';
+
 async function iniciar() {
   fs.mkdirSync('data', { recursive: true });
   const db = await criarBanco(DATABASE_URL);
   const app = criarApp({
     db,
     autenticacao: { senhaHash: process.env.SENHA_HASH, segredo: process.env.JWT_SEGREDO },
+    ia: criarProvedorOllama({ url: OLLAMA_URL, modelo: OLLAMA_MODELO }),
   });
 
   app.listen(PORT, () => {

@@ -359,6 +359,56 @@ p.erro { padding-left: 14px; }
   to { opacity: 1; transform: none; }
 }
 
+/* ---------- IA: "Escreva do seu jeito" ---------- */
+
+.cartao-ia {
+  margin-bottom: 14px;
+  border: 1.5px dashed var(--mostarda-escura);
+  background: #fffaf0;
+}
+.cartao-ia label { margin-top: 0; }
+textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 1.05rem;
+  color: var(--texto);
+  background: #fff;
+  border: 1.5px solid var(--borda-campo);
+  border-radius: var(--raio-campo);
+  resize: vertical;
+}
+textarea:focus { outline: none; border-color: var(--madeira); box-shadow: 0 0 0 4px rgba(242, 177, 46, 0.45); }
+.botao-ia {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--madeira);
+  color: var(--mostarda);
+  font-weight: 800;
+}
+.botao-ia:disabled { opacity: 0.7; }
+.ia-situacao { margin: 10px 0 0; font-size: 0.92rem; color: var(--texto-suave); }
+.ia-situacao:empty { display: none; }
+.ia-situacao.ia-pensando::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  border: 2px solid var(--mostarda);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: girar 0.8s linear infinite;
+}
+.ia-situacao.ia-ok { color: #1f5d2c; font-weight: 600; }
+.ia-situacao.ia-aviso { color: #8a5a00; font-weight: 600; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
 /* ---------- Contas a pagar ---------- */
 
 .painel-total {

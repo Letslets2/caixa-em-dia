@@ -23,10 +23,13 @@ const { criarRotasContasAPagar } = require('./rotas/contasAPagar');
 const { criarAutenticacaoServico } = require('./servicos/autenticacaoServico');
 const { criarRotasLogin } = require('./rotas/login');
 const { criarExigirLogin } = require('./middlewares/exigirLogin');
+const { criarIAServico } = require('./servicos/iaServico');
+const { criarRotasIA } = require('./rotas/ia');
 const { ErroDaAplicacao } = require('./erros');
 
 // autenticacao: { senhaHash, segredo }, vindos do .env (no server.js) ou dos testes.
-function criarApp({ db, autenticacao = {} }) {
+// ia: o provedor de IA (Ollama no server.js, um falso nos testes). Opcional: sem ele, o resto funciona.
+function criarApp({ db, autenticacao = {}, ia = null }) {
   // Se faltar configuração, isto lança um erro e o app nem é criado (falha cedo).
   const autenticacaoServico = criarAutenticacaoServico(autenticacao);
 
@@ -70,12 +73,14 @@ function criarApp({ db, autenticacao = {} }) {
   // o serviço aplica as regras e as rotas cuidam do HTTP.
   const despesasRepositorio = criarDespesasRepositorio(db);
   const fechamentosRepositorio = criarFechamentosRepositorio(db);
+  const faturasRepositorio = criarFaturasRepositorio(db);
 
   app.use('/despesas', criarRotasDespesas(criarDespesasServico(despesasRepositorio)));
   app.use('/fechamentos', criarRotasFechamentos(criarFechamentosServico(fechamentosRepositorio)));
   app.use('/resumo', criarRotasResumo(criarResumoServico({ despesasRepositorio, fechamentosRepositorio })));
-  app.use('/faturas', criarRotasFaturas(criarFaturasServico(criarFaturasRepositorio(db))));
+  app.use('/faturas', criarRotasFaturas(criarFaturasServico(faturasRepositorio)));
   app.use('/contas-a-pagar', criarRotasContasAPagar(criarContasAPagarServico(criarContasAPagarRepositorio(db))));
+  app.use('/ia', criarRotasIA(criarIAServico({ provedor: ia, despesasRepositorio, faturasRepositorio })));
 
   // Qualquer rota que não foi definida acima cai aqui: 404 (não encontrado).
   app.use((req, res) => {

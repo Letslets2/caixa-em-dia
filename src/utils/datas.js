@@ -52,4 +52,17 @@ function somarDias(data, dias) {
   return new Date(paraUTC(data) + dias * UM_DIA_EM_MS).toISOString().slice(0, 10);
 }
 
-module.exports = { hoje, ehDataValida, mesAtual, ehMesValido, diasEntre, somarDias };
+// Próxima data com o dia do mês pedido, a partir de hoje (inclusive).
+// Ex.: hoje 03/12, dia 15 -> 15/12; hoje 20/12, dia 15 -> 15/01.
+// Se o mês não tem esse dia (ex.: 31 em fevereiro), usa o último dia do mês.
+function proximaDataComDia(dia, dataHoje) {
+  const [ano, mes, diaHoje] = dataHoje.split('-').map(Number);
+  const montar = (a, m) => {
+    const ultimoDia = new Date(Date.UTC(a, m, 0)).getUTCDate(); // dia 0 do mês seguinte = último dia deste
+    return `${a}-${String(m).padStart(2, '0')}-${String(Math.min(dia, ultimoDia)).padStart(2, '0')}`;
+  };
+  if (dia >= diaHoje) return montar(ano, mes);
+  return mes === 12 ? montar(ano + 1, 1) : montar(ano, mes + 1);
+}
+
+module.exports = { hoje, ehDataValida, mesAtual, ehMesValido, diasEntre, somarDias, proximaDataComDia };
