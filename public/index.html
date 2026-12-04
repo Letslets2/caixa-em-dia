@@ -42,10 +42,20 @@
   <!-- SISTEMA (depois do login) -->
   <main id="tela-sistema" class="conteudo" hidden>
 
-    <!-- ABA CONTAS (parte 6B) -->
+    <!-- ABA CONTAS -->
     <section id="aba-contas" class="aba" aria-labelledby="titulo-contas" hidden>
       <h2 id="titulo-contas" class="titulo-secao">Contas a pagar</h2>
-      <p class="cartao vazio">Em construção.</p>
+
+      <div class="painel-total">
+        <span>Total a pagar</span>
+        <strong id="contas-total">R$ 0,00</strong>
+        <div class="etiquetas" id="contas-etiquetas"></div>
+      </div>
+
+      <p class="erro" id="erro-contas" hidden></p>
+      <!-- Os grupos (Vencidas, Vencem em breve, Em dia) são montados pelo tela.js -->
+      <div id="contas-lista"></div>
+      <p class="cartao vazio" id="contas-vazio" hidden>Nenhuma conta pendente 🎉</p>
     </section>
 
     <!-- ABA LANÇAR -->
@@ -156,10 +166,38 @@
       </form>
     </section>
 
-    <!-- ABA RESUMO (parte 6B) -->
+    <!-- ABA RESUMO -->
     <section id="aba-resumo" class="aba" aria-labelledby="titulo-resumo" hidden>
       <h2 id="titulo-resumo" class="titulo-secao">Resumo do mês</h2>
-      <p class="cartao vazio">Em construção.</p>
+
+      <div class="seletor-mes">
+        <button type="button" id="mes-anterior" aria-label="Mês anterior">‹</button>
+        <p id="mes-atual" aria-live="polite"></p>
+        <button type="button" id="mes-seguinte" aria-label="Próximo mês">›</button>
+      </div>
+
+      <div class="lucro" id="resumo-lucro">
+        <span id="lucro-rotulo">Lucro do mês</span>
+        <strong id="lucro-valor">R$ 0,00</strong>
+      </div>
+
+      <div class="entradas-saidas">
+        <div class="cartao mini"><span>Entrou</span><strong id="resumo-entradas">R$ 0,00</strong></div>
+        <div class="cartao mini"><span>Saiu</span><strong id="resumo-saidas">R$ 0,00</strong></div>
+      </div>
+
+      <div class="cartao bloco-barras">
+        <h3>Para onde foi o dinheiro</h3>
+        <ul class="barras" id="barras-saidas"></ul>
+      </div>
+
+      <div class="cartao bloco-barras">
+        <h3>Como o dinheiro entrou</h3>
+        <ul class="barras" id="barras-entradas"></ul>
+      </div>
+
+      <p class="nota">Faturas de cartão não entram no lucro: cada compra no cartão já conta no dia em que foi feita.</p>
+      <p class="erro" id="erro-resumo" hidden></p>
     </section>
   </main>
 

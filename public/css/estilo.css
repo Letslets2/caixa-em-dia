@@ -359,6 +359,160 @@ p.erro { padding-left: 14px; }
   to { opacity: 1; transform: none; }
 }
 
+/* ---------- Contas a pagar ---------- */
+
+.painel-total {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 18px;
+  padding: 18px;
+  border-radius: var(--raio);
+  background: var(--madeira);
+  color: var(--creme);
+  box-shadow: var(--sombra);
+}
+.painel-total strong {
+  font-size: 2rem;
+  line-height: 1.15;
+  color: var(--mostarda);
+  font-variant-numeric: tabular-nums;
+}
+.etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.etiquetas:empty { display: none; }
+.etiqueta {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.etiqueta-vencida { background: #fde3e0; color: #8c1d18; }
+.etiqueta-breve { background: #fdecc4; color: #5c3b00; }
+
+.grupo-contas { margin-bottom: 18px; }
+.grupo-contas h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 4px 8px;
+  font-size: 1rem;
+  color: var(--texto-suave);
+}
+/* bolinha colorida ao lado do título do grupo (o título escrito já diz a situação) */
+.grupo-contas h3::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--borda-campo);
+}
+.grupo-vencida h3 { color: var(--vermelho); }
+.grupo-vencida h3::before { background: var(--vermelho); }
+.grupo-vence_em_breve h3 { color: #8a5a00; }
+.grupo-vence_em_breve h3::before { background: var(--mostarda); }
+
+.lista-contas { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+
+.conta {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  padding: 14px 14px 14px 16px;
+  border: 1px solid var(--linha);
+  border-left: 5px solid var(--borda-campo);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--sombra);
+}
+.conta-vencida { border-left-color: var(--vermelho); }
+.conta-vence_em_breve { border-left-color: var(--mostarda); }
+
+.conta-descricao { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.conta-detalhe { margin: 2px 0 0; font-size: 0.88rem; color: var(--texto-suave); }
+.conta-lado { display: grid; justify-items: end; align-content: start; text-align: right; }
+.conta-valor { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.conta-prazo { font-size: 0.85rem; font-weight: 700; color: var(--texto-suave); }
+.conta-vencida .conta-prazo { color: var(--vermelho); }
+.conta-vence_em_breve .conta-prazo { color: #8a5a00; }
+
+.conta-acoes {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.botao-paguei, .botao-sim, .botao-cancelar {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-weight: 700;
+}
+.botao-paguei { width: 100%; border: 1.5px solid var(--madeira); background: #fff; color: var(--madeira); }
+.botao-paguei:active { background: var(--areia); }
+.confirmar-texto { flex-basis: 100%; font-weight: 700; }
+.botao-sim { flex: 1; border: 0; background: var(--madeira); color: var(--mostarda); }
+.botao-cancelar { border: 1.5px solid var(--linha); background: #fff; color: var(--texto); }
+
+/* ---------- Resumo do mês ---------- */
+
+.seletor-mes {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--areia);
+}
+.seletor-mes p { margin: 0; text-align: center; font-weight: 700; }
+.seletor-mes p::first-letter { text-transform: uppercase; }
+.seletor-mes button {
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--madeira);
+  font-size: 1.6rem;
+  line-height: 1;
+  box-shadow: 0 1px 2px rgba(51, 26, 14, 0.15);
+}
+.seletor-mes button:disabled { opacity: 0.35; box-shadow: none; }
+
+.lucro {
+  display: grid;
+  gap: 2px;
+  padding: 20px 18px;
+  border-radius: var(--raio);
+  background: var(--madeira);
+  color: var(--creme);
+  box-shadow: var(--sombra);
+}
+.lucro strong { font-size: 2.2rem; line-height: 1.15; color: var(--mostarda); font-variant-numeric: tabular-nums; }
+.lucro.prejuizo { background: #8c1d18; }
+.lucro.prejuizo strong { color: #fff; }
+
+.entradas-saidas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 14px; }
+.mini { display: grid; gap: 2px; padding: 14px; }
+.mini span { font-size: 0.9rem; color: var(--texto-suave); }
+.mini strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+
+.bloco-barras { margin-bottom: 14px; }
+.bloco-barras h3 { margin: 0 0 12px; font-size: 1.05rem; }
+.barras { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.barras-vazio { color: var(--texto-suave); }
+.barra-topo { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 0.95rem; }
+.barra-topo strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barra-trilho { height: 12px; border-radius: 999px; background: var(--areia); overflow: hidden; }
+.barra-preenchimento {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--madeira-clara), var(--madeira));
+  transition: width 0.4s ease-out;
+}
+/* As entradas em mostarda, para diferenciar das saídas */
+#barras-entradas .barra-preenchimento { background: linear-gradient(90deg, #f6c65a, var(--mostarda)); }
+
 /* ---------- Barra de abas ---------- */
 
 .abas {

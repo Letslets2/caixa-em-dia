@@ -1,5 +1,5 @@
 const {
-  reaisParaCentavos, centavosParaReais, centavosParaCampo, dataParaBr, mesParaBr, hojeIso,
+  reaisParaCentavos, centavosParaReais, centavosParaCampo, dataParaBr, mesParaBr, hojeIso, textoPrazo, somarMeses,
 } = require('../../public/js/formatos');
 
 describe('reaisParaCentavos', () => {
@@ -57,4 +57,28 @@ it('dataParaBr e mesParaBr mostram no formato brasileiro', () => {
 
 it('hojeIso usa a data local do aparelho', () => {
   expect(hojeIso(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+});
+
+describe('textoPrazo', () => {
+  it.each([
+    [-5, 'venceu há 5 dias'],
+    [-2, 'venceu há 2 dias'],
+    [-1, 'venceu ontem'],
+    [0, 'vence hoje'],
+    [1, 'vence amanhã'],
+    [2, 'vence em 2 dias'],
+  ])('%i dias -> "%s"', (dias, esperado) => {
+    expect(textoPrazo(dias)).toBe(esperado);
+  });
+});
+
+describe('somarMeses', () => {
+  it.each([
+    ['2026-11', 1, '2026-12'],
+    ['2026-12', 1, '2027-01'], // virada de ano para frente
+    ['2026-01', -1, '2025-12'], // virada de ano para trás
+    ['2026-03', -14, '2025-01'],
+  ])('%s %+i mês(es) = %s', (mes, quantidade, esperado) => {
+    expect(somarMeses(mes, quantidade)).toBe(esperado);
+  });
 });

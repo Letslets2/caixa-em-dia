@@ -69,7 +69,27 @@
     return `${agora.getFullYear()}-${mes}-${dia}`;
   }
 
-  const Formatos = { reaisParaCentavos, centavosParaReais, centavosParaCampo, dataParaBr, mesParaBr, hojeIso };
+  // Dias até o vencimento -> texto para a pessoa.
+  // Fronteiras: -1 = "venceu ontem", 0 = "vence hoje", 1 = "vence amanhã".
+  function textoPrazo(dias) {
+    if (dias < -1) return `venceu há ${-dias} dias`;
+    if (dias === -1) return 'venceu ontem';
+    if (dias === 0) return 'vence hoje';
+    if (dias === 1) return 'vence amanhã';
+    return `vence em ${dias} dias`;
+  }
+
+  // Soma meses a um mês AAAA-MM. Ex.: somarMeses('2026-12', 1) = '2027-01'.
+  function somarMeses(mesIso, quantidade) {
+    const [ano, mes] = mesIso.split('-').map(Number);
+    const total = ano * 12 + (mes - 1) + quantidade; // conta em "meses desde o ano zero"
+    return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+  }
+
+  const Formatos = {
+    reaisParaCentavos, centavosParaReais, centavosParaCampo, dataParaBr, mesParaBr, hojeIso,
+    textoPrazo, somarMeses,
+  };
 
   // No Node (Jest) exporta como módulo; no navegador fica disponível como window.Formatos.
   if (typeof module !== 'undefined' && module.exports) {

@@ -8,6 +8,14 @@ Criado para o comércio da minha família, que hoje não tem nenhum controle das
 
 > 🚧 **Em desenvolvimento.** Este README é atualizado a cada etapa.
 
+## Telas
+
+Feitas primeiro para o celular. Prints do modo demonstração, com **dados fictícios**.
+
+| Contas a pagar | Lançar despesa | Caixa do dia | Resumo do mês |
+|---|---|---|---|
+| ![Contas a pagar](docs/prints/contas.png) | ![Lançar despesa](docs/prints/lancar.png) | ![Caixa do dia](docs/prints/caixa.png) | ![Resumo do mês](docs/prints/resumo.png) |
+
 ## Tecnologias
 
 - **Node.js + Express**: API REST
@@ -41,7 +49,7 @@ npm run dev
 
 Abra `http://localhost:3000` no navegador (ou no celular, pelo IP do computador na mesma rede Wi-Fi). Para conferir se a API está no ar: `GET /health`. Sem a senha configurada, o servidor não sobe.
 
-**Modo demonstração** (banco separado com dados fictícios, porta 3001, senha `demonstracao`):
+**Modo demonstração** (banco separado, recriado a cada vez com um mês de dados fictícios; porta 3001, senha `demonstracao`):
 
 ```bash
 npm run demo
@@ -103,7 +111,7 @@ Exemplo de despesa:
 - [x] Caixa do dia e lucro do mês
 - [x] Faturas dos cartões e lista de contas a pagar
 - [x] Senha de acesso e testes automáticos no GitHub (CI)
-- [ ] Tela mobile-first (login, lançar despesa ou fatura e caixa do dia prontos; contas a pagar e resumo em andamento)
+- [x] Tela mobile-first
 - [ ] Lançamento por texto livre com IA local (Ollama)
 - [ ] Agente para perguntas sobre as finanças
 

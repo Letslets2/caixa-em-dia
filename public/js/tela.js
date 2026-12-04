@@ -4,7 +4,9 @@
 // NUNCA com innerHTML. Assim, se alguém digitar "<script>...", aparece como texto e não executa (XSS).
 
 (function () {
-  const { reaisParaCentavos, centavosParaReais, centavosParaCampo, dataParaBr, hojeIso } = window.Formatos;
+  const {
+    reaisParaCentavos, centavosParaReais, centavosParaCampo, dataParaBr, mesParaBr, hojeIso, textoPrazo, somarMeses,
+  } = window.Formatos;
   const { Api } = window;
   const $ = (id) => document.getElementById(id);
 
@@ -17,6 +19,20 @@
   ];
 
   // ---------- Ajudantes ----------
+
+  // Cria um elemento com classe e texto (sempre textContent: seguro contra XSS).
+  function criar(tag, classe, texto) {
+    const elemento = document.createElement(tag);
+    if (classe) elemento.className = classe;
+    if (texto !== undefined) elemento.textContent = texto;
+    return elemento;
+  }
+
+  function criarBotao(classe, texto) {
+    const botao = criar('button', classe, texto);
+    botao.type = 'button';
+    return botao;
+  }
 
   let temporizadorAviso;
   function mostrarAviso(texto) {
@@ -117,7 +133,7 @@
     $('tela-sistema').hidden = false;
     $('abas').hidden = false;
     $('botao-sair').hidden = false;
-    abrirAba('aba-lancar');
+    abrirAba('aba-contas');
     carregarSugestoes();
   }
 
@@ -130,7 +146,9 @@
       else botao.removeAttribute('aria-current');
     }
     window.scrollTo(0, 0);
+    if (idAba === 'aba-contas') carregarContas();
     if (idAba === 'aba-caixa') carregarCaixa();
+    if (idAba === 'aba-resumo') carregarResumo();
   }
 
   $('form-login').addEventListener('submit', async (evento) => {
@@ -156,6 +174,166 @@
   $('abas').addEventListener('click', (evento) => {
     const botao = evento.target.closest('button[data-aba]');
     if (botao) abrirAba(botao.dataset.aba);
+  });
+
+  // ---------- Contas a pagar ----------
+
+  const GRUPOS_CONTAS = [
+    { situacao: 'vencida', titulo: 'Vencidas' },
+    { situacao: 'vence_em_breve', titulo: 'Vencem em breve' },
+    { situacao: 'em_dia', titulo: 'Em dia' },
+  ];
+
+  async function carregarContas() {
+    $('erro-contas').hidden = true;
+    try {
+      const { corpo } = await Api.chamar('GET', '/contas-a-pagar');
+      $('contas-total').textContent = centavosParaReais(corpo.total_centavos);
+
+      const etiquetas = [];
+      if (corpo.vencidas) etiquetas.push(criar('span', 'etiqueta etiqueta-vencida', `${corpo.vencidas} vencida${corpo.vencidas > 1 ? 's' : ''}`));
+      if (corpo.vencem_em_breve) etiquetas.push(criar('span', 'etiqueta etiqueta-breve', `${corpo.vencem_em_breve} vence${corpo.vencem_em_breve > 1 ? 'm' : ''} esta semana`));
+      $('contas-etiquetas').replaceChildren(...etiquetas);
+
+      const grupos = GRUPOS_CONTAS
+        .map((grupo) => montarGrupo(grupo, corpo.contas.filter((c) => c.situacao === grupo.situacao)))
+        .filter(Boolean);
+      $('contas-lista').replaceChildren(...grupos);
+      $('contas-vazio').hidden = corpo.contas.length > 0;
+    } catch (erro) {
+      $('erro-contas').textContent = erro.message;
+      $('erro-contas').hidden = false;
+    }
+  }
+
+  function montarGrupo({ situacao, titulo }, contas) {
+    if (contas.length === 0) return null;
+    const secao = criar('section', `grupo-contas grupo-${situacao}`);
+    const lista = criar('ul', 'lista-contas');
+    lista.append(...contas.map(montarConta));
+    secao.append(criar('h3', null, `${titulo} (${contas.length})`), lista);
+    return secao;
+  }
+
+  function montarConta(conta) {
+    const item = criar('li', `conta conta-${conta.situacao}`);
+
+    const info = criar('div', 'conta-info');
+    info.append(
+      criar('p', 'conta-descricao', conta.descricao),
+      criar('p', 'conta-detalhe', `${conta.tipo === 'boleto' ? 'Boleto' : 'Fatura'} · ${dataParaBr(conta.vencimento)}`),
+    );
+
+    const lado = criar('div', 'conta-lado');
+    lado.append(
+      criar('strong', 'conta-valor', centavosParaReais(conta.valor_centavos)),
+      criar('span', 'conta-prazo', textoPrazo(conta.dias_para_vencer)),
+    );
+
+    const acoes = criar('div', 'conta-acoes');
+    mostrarBotaoPaguei(acoes, conta);
+
+    item.append(info, lado, acoes);
+    return item;
+  }
+
+  function mostrarBotaoPaguei(acoes, conta) {
+    const botao = criarBotao('botao-paguei', 'Paguei');
+    botao.setAttribute('aria-label', `Marcar como paga: ${conta.descricao}`);
+    botao.addEventListener('click', () => pedirConfirmacao(acoes, conta));
+    acoes.replaceChildren(botao);
+  }
+
+  // Confirmação no próprio cartão (em vez do confirm() do navegador): não existe "despagar",
+  // então um toque sem querer não pode marcar a conta como paga.
+  function pedirConfirmacao(acoes, conta) {
+    const sim = criarBotao('botao-sim', 'Sim, paguei');
+    const cancelar = criarBotao('botao-cancelar', 'Cancelar');
+
+    cancelar.addEventListener('click', () => mostrarBotaoPaguei(acoes, conta));
+    sim.addEventListener('click', async () => {
+      sim.disabled = true;
+      cancelar.disabled = true;
+      const rota = conta.tipo === 'boleto' ? `/despesas/${conta.id}/pagar` : `/faturas/${conta.id}/pagar`;
+      try {
+        await Api.chamar('PATCH', rota, {});
+        mostrarAviso(`Pago ✓ ${conta.descricao}`);
+        await carregarContas();
+      } catch (erro) {
+        mostrarAviso(problemasDoErro(erro).join(' '));
+        mostrarBotaoPaguei(acoes, conta);
+      }
+    });
+
+    acoes.replaceChildren(criar('span', 'confirmar-texto', 'Confirmar pagamento?'), sim, cancelar);
+    sim.focus();
+  }
+
+  // ---------- Resumo do mês ----------
+
+  let mesDoResumo = null;
+
+  async function carregarResumo() {
+    const mesDeHoje = hojeIso().slice(0, 7);
+    if (!mesDoResumo) mesDoResumo = mesDeHoje;
+    $('mes-atual').textContent = mesParaBr(mesDoResumo);
+    $('mes-seguinte').disabled = mesDoResumo >= mesDeHoje; // não deixa ir para meses futuros
+    $('erro-resumo').hidden = true;
+
+    try {
+      const { corpo } = await Api.chamar('GET', `/resumo?mes=${mesDoResumo}`);
+      const lucro = corpo.lucro_centavos;
+
+      // A palavra (Lucro / Prejuízo) e a seta acompanham a cor: não depende só dela.
+      $('resumo-lucro').classList.toggle('prejuizo', lucro < 0);
+      $('lucro-rotulo').textContent = lucro < 0 ? '▼ Prejuízo do mês' : '▲ Lucro do mês';
+      $('lucro-valor').textContent = centavosParaReais(Math.abs(lucro));
+      $('resumo-entradas').textContent = centavosParaReais(corpo.entradas_centavos);
+      $('resumo-saidas').textContent = centavosParaReais(corpo.saidas_centavos);
+
+      montarBarras($('barras-saidas'), Object.entries(corpo.saidas_por_categoria), 'Nenhuma despesa neste mês.');
+      const { cartao, pix, dinheiro } = corpo.entradas_por_forma;
+      montarBarras($('barras-entradas'), [['Cartão', cartao], ['Pix', pix], ['Dinheiro', dinheiro]], 'Nenhum caixa lançado neste mês.');
+    } catch (erro) {
+      $('erro-resumo').textContent = erro.message;
+      $('erro-resumo').hidden = false;
+    }
+  }
+
+  // Barras horizontais feitas com CSS (sem biblioteca de gráfico).
+  function montarBarras(lista, itens, textoVazio) {
+    const total = itens.reduce((soma, [, valor]) => soma + valor, 0);
+    if (total === 0) {
+      lista.replaceChildren(criar('li', 'barras-vazio', textoVazio));
+      return;
+    }
+    const maior = Math.max(...itens.map(([, valor]) => valor));
+
+    lista.replaceChildren(...itens.map(([nome, valor]) => {
+      const item = criar('li', 'barra');
+      const topo = criar('div', 'barra-topo');
+      const porcentagem = Math.round((valor / total) * 100);
+      topo.append(criar('span', null, nome), criar('strong', null, `${centavosParaReais(valor)} · ${porcentagem}%`));
+
+      const trilho = criar('div', 'barra-trilho');
+      trilho.setAttribute('aria-hidden', 'true');
+      const preenchimento = criar('div', 'barra-preenchimento');
+      // A CSP bloqueia style="..." escrito no HTML, mas permite ajustar o estilo pelo JavaScript (CSSOM).
+      preenchimento.style.width = `${valor === 0 ? 0 : Math.max(2, (valor / maior) * 100)}%`;
+      trilho.append(preenchimento);
+
+      item.append(topo, trilho);
+      return item;
+    }));
+  }
+
+  $('mes-anterior').addEventListener('click', () => {
+    mesDoResumo = somarMeses(mesDoResumo, -1);
+    carregarResumo();
+  });
+  $('mes-seguinte').addEventListener('click', () => {
+    mesDoResumo = somarMeses(mesDoResumo, 1);
+    carregarResumo();
   });
 
   // ---------- Lançar: despesa ou fatura ----------
