@@ -1,9 +1,17 @@
-// server.js: cria o banco real e LIGA o servidor numa porta.
+// server.js: lê a configuração, cria o banco real e LIGA o servidor numa porta.
 // É o arquivo executado com "npm start" ou "npm run dev".
 
 const fs = require('fs');
 const { criarBanco } = require('./db');
 const { criarApp } = require('./app');
+
+// Lê o arquivo .env (se existir) para as variáveis de ambiente.
+// No deploy, as variáveis costumam ser definidas direto no serviço de hospedagem, sem .env.
+try {
+  process.loadEnvFile();
+} catch (erro) {
+  if (erro.code !== 'ENOENT') throw erro;
+}
 
 // Usa a porta definida no ambiente (útil no deploy) ou 3000 no seu computador.
 const PORT = process.env.PORT || 3000;
@@ -14,11 +22,18 @@ const DATABASE_URL = process.env.DATABASE_URL || 'file:data/caixa.db';
 async function iniciar() {
   fs.mkdirSync('data', { recursive: true });
   const db = await criarBanco(DATABASE_URL);
-  const app = criarApp({ db });
+  const app = criarApp({
+    db,
+    autenticacao: { senhaHash: process.env.SENHA_HASH, segredo: process.env.JWT_SEGREDO },
+  });
 
   app.listen(PORT, () => {
     console.log(`Caixa em Dia rodando em http://localhost:${PORT}`);
   });
 }
 
-iniciar();
+// Falha cedo: sem senha configurada, o servidor NÃO sobe (em vez de ficar aberto).
+iniciar().catch((erro) => {
+  console.error(`Não foi possível iniciar: ${erro.message}`);
+  process.exit(1);
+});

@@ -19,9 +19,16 @@ const { criarRotasFaturas } = require('./rotas/faturas');
 const { criarContasAPagarRepositorio } = require('./repositorios/contasAPagarRepositorio');
 const { criarContasAPagarServico } = require('./servicos/contasAPagarServico');
 const { criarRotasContasAPagar } = require('./rotas/contasAPagar');
+const { criarAutenticacaoServico } = require('./servicos/autenticacaoServico');
+const { criarRotasLogin } = require('./rotas/login');
+const { criarExigirLogin } = require('./middlewares/exigirLogin');
 const { ErroDaAplicacao } = require('./erros');
 
-function criarApp({ db }) {
+// autenticacao: { senhaHash, segredo }, vindos do .env (no server.js) ou dos testes.
+function criarApp({ db, autenticacao = {} }) {
+  // Se faltar configuração, isto lança um erro e o app nem é criado (falha cedo).
+  const autenticacaoServico = criarAutenticacaoServico(autenticacao);
+
   const app = express();
 
   // Permite que a API entenda requisições com corpo em JSON (ex.: ao cadastrar uma despesa).
@@ -32,6 +39,13 @@ function criarApp({ db }) {
   app.get('/health', (req, res) => {
     res.status(200).json({ status: 'ok' });
   });
+
+  // Login: aberto, porque é por ele que se consegue o token.
+  app.use('/login', criarRotasLogin(autenticacaoServico));
+
+  // A partir daqui, TUDO exige login. O Express executa os middlewares na ordem
+  // em que foram registrados, então /health e /login (acima) continuam abertos.
+  app.use(criarExigirLogin(autenticacaoServico));
 
   // Liga as camadas de cada parte: o repositório fala com o banco,
   // o serviço aplica as regras e as rotas cuidam do HTTP.

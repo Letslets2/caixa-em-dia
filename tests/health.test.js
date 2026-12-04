@@ -2,18 +2,15 @@
 // sem precisar ligar o servidor (por isso app.js e server.js são separados).
 
 const request = require('supertest');
-const { criarApp } = require('../src/app');
-const { criarBanco } = require('../src/db');
+const { criarAppDeTeste, criarApiLogada } = require('./ajuda');
 
-let app;
+describe('GET /health (aberta, sem login)', () => {
+  let app;
 
-// Antes de cada teste: um banco novo, vazio, só na memória.
-beforeEach(async () => {
-  const db = await criarBanco(':memory:');
-  app = criarApp({ db });
-});
+  beforeEach(async () => {
+    app = await criarAppDeTeste();
+  });
 
-describe('GET /health', () => {
   it('responde 200 com status ok', async () => {
     const resposta = await request(app).get('/health');
 
@@ -29,10 +26,20 @@ describe('GET /health', () => {
 });
 
 describe('rota inexistente', () => {
-  it('responde 404 com mensagem de erro', async () => {
-    const resposta = await request(app).get('/rota-que-nao-existe');
+  it('responde 404 com mensagem de erro para quem está logado', async () => {
+    const api = await criarApiLogada();
+
+    const resposta = await api.get('/rota-que-nao-existe');
 
     expect(resposta.status).toBe(404);
     expect(resposta.body).toEqual({ erro: 'Rota não encontrada' });
+  });
+
+  it('responde 401 sem login (não revela quais rotas existem)', async () => {
+    const app = await criarAppDeTeste();
+
+    const resposta = await request(app).get('/rota-que-nao-existe');
+
+    expect(resposta.status).toBe(401);
   });
 });

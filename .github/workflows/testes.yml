@@ -1,0 +1,37 @@
+# Integração Contínua (CI): a cada envio para o GitHub, roda todos os testes
+# automaticamente, no Node 20 e no Node 22. Se algum falhar, o commit fica com ❌.
+
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        node: [20, 22]
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v7
+
+      - name: Instalar o Node ${{ matrix.node }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      # npm ci instala exatamente as versões do package-lock.json (instalação reproduzível).
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Rodar os testes
+        run: npm test

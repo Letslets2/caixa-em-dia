@@ -19,6 +19,14 @@ class ErroDeValidacao extends ErroDaAplicacao {
   }
 }
 
+// 401: falta login, a senha está errada ou o token é inválido/vencido.
+// (403 seria "sei quem você é, mas você não tem permissão"; aqui só existe um usuário.)
+class ErroNaoAutorizado extends ErroDaAplicacao {
+  constructor(mensagem) {
+    super(mensagem, 401);
+  }
+}
+
 // 404: o que foi pedido não existe.
 class ErroNaoEncontrado extends ErroDaAplicacao {
   constructor(mensagem) {
@@ -33,4 +41,6 @@ class ErroDeConflito extends ErroDaAplicacao {
   }
 }
 
-module.exports = { ErroDaAplicacao, ErroDeValidacao, ErroNaoEncontrado, ErroDeConflito };
+module.exports = {
+  ErroDaAplicacao, ErroDeValidacao, ErroNaoAutorizado, ErroNaoEncontrado, ErroDeConflito,
+};

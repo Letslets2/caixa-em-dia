@@ -1,15 +1,12 @@
-const request = require('supertest');
-const { criarApp } = require('../src/app');
-const { criarBanco } = require('../src/db');
+const { criarApiLogada } = require('./ajuda');
 const { hoje } = require('../src/utils/datas');
 
-let app;
+let api;
 
 // Antes de cada teste: um banco novo, vazio, só na memória.
 // Assim um teste nunca interfere no outro e os dados reais nunca são tocados.
 beforeEach(async () => {
-  const db = await criarBanco(':memory:');
-  app = criarApp({ db });
+  api = await criarApiLogada();
 });
 
 // Dados fictícios usados nos testes.
@@ -33,7 +30,7 @@ const boletoFornecedor = {
   vencimento: '2026-12-15',
 };
 
-const cadastrar = (despesa) => request(app).post('/despesas').send(despesa);
+const cadastrar = (despesa) => api.post('/despesas').send(despesa);
 
 describe('POST /despesas', () => {
   it('cadastra uma compra no cartão já como paga, na data da compra', async () => {
@@ -69,7 +66,7 @@ describe('GET /despesas', () => {
     await cadastrar(compraNoCartao);
     await cadastrar(boletoFornecedor);
 
-    const resposta = await request(app).get('/despesas');
+    const resposta = await api.get('/despesas');
 
     expect(resposta.status).toBe(200);
     expect(resposta.body).toHaveLength(2);
@@ -79,7 +76,7 @@ describe('GET /despesas', () => {
     await cadastrar(compraNoCartao);
     await cadastrar(boletoFornecedor);
 
-    const resposta = await request(app).get('/despesas?status=pendente');
+    const resposta = await api.get('/despesas?status=pendente');
 
     expect(resposta.body).toHaveLength(1);
     expect(resposta.body[0].forma_pagamento).toBe('boleto');
@@ -89,7 +86,7 @@ describe('GET /despesas', () => {
     await cadastrar(compraNoCartao);
     await cadastrar(boletoFornecedor);
 
-    const resposta = await request(app).get('/despesas?status=paga');
+    const resposta = await api.get('/despesas?status=paga');
 
     expect(resposta.body).toHaveLength(1);
     expect(resposta.body[0].forma_pagamento).toBe('cartao');
@@ -100,14 +97,14 @@ describe('GET /despesas/:id', () => {
   it('mostra uma despesa existente', async () => {
     await cadastrar(compraNoCartao);
 
-    const resposta = await request(app).get('/despesas/1');
+    const resposta = await api.get('/despesas/1');
 
     expect(resposta.status).toBe(200);
     expect(resposta.body.descricao).toBe('Refrigerante e cerveja');
   });
 
   it('responde 404 para uma despesa que não existe', async () => {
-    const resposta = await request(app).get('/despesas/999');
+    const resposta = await api.get('/despesas/999');
 
     expect(resposta.status).toBe(404);
     expect(resposta.body).toEqual({ erro: 'Despesa não encontrada' });
@@ -118,7 +115,7 @@ describe('PATCH /despesas/:id/pagar', () => {
   it('marca um boleto como pago com a data de hoje', async () => {
     await cadastrar(boletoFornecedor);
 
-    const resposta = await request(app).patch('/despesas/1/pagar');
+    const resposta = await api.patch('/despesas/1/pagar');
 
     expect(resposta.status).toBe(200);
     expect(resposta.body).toMatchObject({ pago: true, data_pagamento: hoje() });
@@ -127,13 +124,13 @@ describe('PATCH /despesas/:id/pagar', () => {
   it('responde 409 se a despesa já estiver paga', async () => {
     await cadastrar(compraNoCartao);
 
-    const resposta = await request(app).patch('/despesas/1/pagar');
+    const resposta = await api.patch('/despesas/1/pagar');
 
     expect(resposta.status).toBe(409);
   });
 
   it('responde 404 para uma despesa que não existe', async () => {
-    const resposta = await request(app).patch('/despesas/999/pagar');
+    const resposta = await api.patch('/despesas/999/pagar');
 
     expect(resposta.status).toBe(404);
   });
@@ -143,15 +140,15 @@ describe('DELETE /despesas/:id', () => {
   it('apaga a despesa e depois ela não é mais encontrada', async () => {
     await cadastrar(compraNoCartao);
 
-    const apagar = await request(app).delete('/despesas/1');
-    const buscar = await request(app).get('/despesas/1');
+    const apagar = await api.delete('/despesas/1');
+    const buscar = await api.get('/despesas/1');
 
     expect(apagar.status).toBe(204);
     expect(buscar.status).toBe(404);
   });
 
   it('responde 404 ao apagar uma despesa que não existe', async () => {
-    const resposta = await request(app).delete('/despesas/999');
+    const resposta = await api.delete('/despesas/999');
 
     expect(resposta.status).toBe(404);
   });

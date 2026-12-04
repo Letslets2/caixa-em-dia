@@ -1,5 +1,7 @@
 # 💰 Caixa em Dia
 
+[![Testes](https://github.com/Letslets2/caixa-em-dia/actions/workflows/testes.yml/badge.svg)](https://github.com/Letslets2/caixa-em-dia/actions/workflows/testes.yml)
+
 Controle financeiro simples para pequenos comércios: contas a pagar, caixa do dia e lucro do mês.
 
 Criado para o comércio da minha família, que hoje não tem nenhum controle das contas e não sabe dizer se está lucrando. O sistema precisa ser simples a ponto de ser usado no celular por quem não é da área de tecnologia.
@@ -10,7 +12,9 @@ Criado para o comércio da minha família, que hoje não tem nenhum controle das
 
 - **Node.js + Express**: API REST
 - **SQLite** (via libSQL): banco de dados
+- **bcrypt + JWT**: senha de acesso guardada só como hash e login por token
 - **Jest + supertest**: testes de unidade e de integração
+- **GitHub Actions**: roda os testes automaticamente a cada envio (CI)
 
 ## Arquitetura
 
@@ -22,18 +26,23 @@ Serviço     → regras do negócio e validação
 Repositório → acesso ao banco (todo o SQL fica aqui)
 ```
 
-Erros são tratados em um único lugar: validação responde **400**, recurso inexistente **404**, conflito **409** e falhas inesperadas **500**, sem expor detalhes internos.
+Erros são tratados em um único lugar: validação responde **400**, falta de login **401**, recurso inexistente **404**, conflito **409**, excesso de tentativas de login **429** e falhas inesperadas **500**, sem expor detalhes internos.
 
 ## Como rodar
 
-Requisitos: Node.js 20 ou superior.
+Requisitos: Node.js 20.12 ou superior.
 
 ```bash
 npm install
+npm run gerar-hash   # pede a senha de acesso e cria o arquivo .env
 npm run dev
 ```
 
-A API sobe em `http://localhost:3000`. Para conferir se está no ar: `GET /health`.
+A API sobe em `http://localhost:3000`. Para conferir se está no ar: `GET /health`. Sem a senha configurada, o servidor não sobe.
+
+## Acesso
+
+O comércio tem uma senha de acesso. `POST /login` com `{ "senha": "..." }` devolve um token válido por 30 dias, que deve ir em todas as outras requisições no cabeçalho `Authorization: Bearer <token>`. Só `/health` e `/login` são abertas. Depois de 5 senhas erradas em 15 minutos, o login fica bloqueado temporariamente.
 
 ```bash
 npm test
@@ -43,7 +52,8 @@ npm test
 
 | Método | Rota | Descrição |
 |---|---|---|
-| GET | `/health` | Verifica se a API está no ar |
+| GET | `/health` | Verifica se a API está no ar (aberta) |
+| POST | `/login` | Troca a senha por um token de acesso (aberta) |
 | POST | `/despesas` | Cadastra uma despesa |
 | GET | `/despesas?status=pendente\|paga` | Lista as despesas, com filtro opcional |
 | GET | `/despesas/:id` | Mostra uma despesa |
@@ -85,7 +95,7 @@ Exemplo de despesa:
 - [x] Validação, camadas e tratamento de erros
 - [x] Caixa do dia e lucro do mês
 - [x] Faturas dos cartões e lista de contas a pagar
-- [ ] Senha de acesso e testes automáticos no GitHub (CI)
+- [x] Senha de acesso e testes automáticos no GitHub (CI)
 - [ ] Tela mobile-first
 - [ ] Lançamento por texto livre com IA local (Ollama)
 - [ ] Agente para perguntas sobre as finanças
@@ -103,4 +113,9 @@ Exemplo de despesa:
 - **Total do caixa calculado, não guardado**: evita que o total fique diferente da soma de cartão, Pix e dinheiro.
 - **Contas a pagar com `UNION ALL`**: boletos e faturas ficam em tabelas diferentes, mas o banco junta e ordena as duas numa lista só.
 - **Diferença de dias em UTC**: no horário local um dia pode ter 23 ou 25 horas (horário de verão), o que faria a conta errar por um dia.
+- **Senha só como hash bcrypt**: o sistema nunca guarda a senha. O bcrypt é lento de propósito e usa salt, o que torna inviável descobrir a senha a partir do hash.
+- **Login por token JWT**: a API não guarda sessões; o token é assinado com um segredo do servidor, vale 30 dias (para não pedir senha toda hora no celular) e o algoritmo é fixado na verificação.
+- **Segredos fora do código**: hash e segredo ficam no `.env` (fora do Git); o repositório só tem o `.env.example`. Sem configuração, o servidor se recusa a subir (falha cedo) em vez de ficar aberto.
+- **Limite de tentativas no login**: dificulta adivinhar a senha testando várias.
+- **CI no Node 20 e 22**: garante que o código no GitHub sempre passa nos testes, nas duas versões suportadas.
 - **Data de hoje como parâmetro**: a regra de "vencida / vence em breve" recebe a data de hoje, então os testes simulam qualquer dia, inclusive os limites (0, 7 e 8 dias).

@@ -1,16 +1,13 @@
-const request = require('supertest');
-const { criarApp } = require('../src/app');
-const { criarBanco } = require('../src/db');
+const { criarApiLogada } = require('./ajuda');
 
-let app;
+let api;
 
 beforeEach(async () => {
-  const db = await criarBanco(':memory:');
-  app = criarApp({ db });
+  api = await criarApiLogada();
 });
 
 const caixa = { cartao_centavos: 120000, pix_centavos: 45000, dinheiro_centavos: 20000 };
-const salvarCaixa = (data, valores) => request(app).put(`/fechamentos/${data}`).send(valores);
+const salvarCaixa = (data, valores) => api.put(`/fechamentos/${data}`).send(valores);
 
 describe('PUT /fechamentos/:data', () => {
   it('registra o caixa do dia com status 201 e calcula o total', async () => {
@@ -24,7 +21,7 @@ describe('PUT /fechamentos/:data', () => {
     await salvarCaixa('2026-11-30', caixa);
 
     const correcao = await salvarCaixa('2026-11-30', { ...caixa, pix_centavos: 50000 });
-    const lista = await request(app).get('/fechamentos?mes=2026-11');
+    const lista = await api.get('/fechamentos?mes=2026-11');
 
     expect(correcao.status).toBe(200);
     expect(correcao.body.total_centavos).toBe(190000);
@@ -63,14 +60,14 @@ describe('GET /fechamentos', () => {
     await salvarCaixa('2026-11-02', caixa);
     await salvarCaixa('2026-10-31', caixa);
 
-    const resposta = await request(app).get('/fechamentos?mes=2026-11');
+    const resposta = await api.get('/fechamentos?mes=2026-11');
 
     expect(resposta.status).toBe(200);
     expect(resposta.body.map((f) => f.data)).toEqual(['2026-11-02', '2026-11-30']);
   });
 
   it('recusa mês em formato inválido', async () => {
-    const resposta = await request(app).get('/fechamentos?mes=11-2026');
+    const resposta = await api.get('/fechamentos?mes=11-2026');
 
     expect(resposta.status).toBe(400);
   });

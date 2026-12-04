@@ -1,22 +1,19 @@
-const request = require('supertest');
-const { criarApp } = require('../src/app');
-const { criarBanco } = require('../src/db');
+const { criarApiLogada } = require('./ajuda');
 
-let app;
+let api;
 
 beforeEach(async () => {
-  const db = await criarBanco(':memory:');
-  app = criarApp({ db });
+  api = await criarApiLogada();
 });
 
-const despesa = (dados) => request(app).post('/despesas').send({
+const despesa = (dados) => api.post('/despesas').send({
   descricao: 'Compra',
   estabelecimento: 'Mercado Exemplo',
   forma_pagamento: 'cartao',
   cartao: 'Cartão 1',
   ...dados,
 });
-const caixa = (data, valores) => request(app).put(`/fechamentos/${data}`).send(valores);
+const caixa = (data, valores) => api.put(`/fechamentos/${data}`).send(valores);
 
 describe('GET /resumo', () => {
   it('calcula entradas, saídas por categoria e lucro do mês', async () => {
@@ -26,7 +23,7 @@ describe('GET /resumo', () => {
     await despesa({ categoria: 'Bebidas', valor_centavos: 40000, data_compra: '2026-11-20' });
     await despesa({ categoria: 'Gás', valor_centavos: 12000, data_compra: '2026-11-08' });
 
-    const resposta = await request(app).get('/resumo?mes=2026-11');
+    const resposta = await api.get('/resumo?mes=2026-11');
 
     expect(resposta.status).toBe(200);
     expect(resposta.body).toEqual({
@@ -44,10 +41,10 @@ describe('GET /resumo', () => {
       categoria: 'Alimentos', valor_centavos: 50000, data_compra: '2026-10-28',
       forma_pagamento: 'boleto', cartao: undefined, vencimento: '2026-11-10',
     });
-    await request(app).patch('/despesas/1/pagar').send({ data_pagamento: '2026-11-10' });
+    await api.patch('/despesas/1/pagar').send({ data_pagamento: '2026-11-10' });
 
-    const outubro = await request(app).get('/resumo?mes=2026-10');
-    const novembro = await request(app).get('/resumo?mes=2026-11');
+    const outubro = await api.get('/resumo?mes=2026-10');
+    const novembro = await api.get('/resumo?mes=2026-11');
 
     expect(outubro.body.saidas_centavos).toBe(50000);
     expect(novembro.body.saidas_centavos).toBe(0);
@@ -57,20 +54,20 @@ describe('GET /resumo', () => {
     await caixa('2026-11-10', { cartao_centavos: 10000, pix_centavos: 0, dinheiro_centavos: 0 });
     await despesa({ categoria: 'Alimentos', valor_centavos: 30000, data_compra: '2026-11-10' });
 
-    const resposta = await request(app).get('/resumo?mes=2026-11');
+    const resposta = await api.get('/resumo?mes=2026-11');
 
     expect(resposta.body.lucro_centavos).toBe(-20000);
   });
 
   it('devolve tudo zerado para um mês sem movimento', async () => {
-    const resposta = await request(app).get('/resumo?mes=2026-01');
+    const resposta = await api.get('/resumo?mes=2026-01');
 
     expect(resposta.body).toMatchObject({ entradas_centavos: 0, saidas_centavos: 0, lucro_centavos: 0 });
     expect(resposta.body.saidas_por_categoria).toEqual({});
   });
 
   it('recusa mês em formato inválido', async () => {
-    const resposta = await request(app).get('/resumo?mes=2026-13');
+    const resposta = await api.get('/resumo?mes=2026-13');
 
     expect(resposta.status).toBe(400);
   });
