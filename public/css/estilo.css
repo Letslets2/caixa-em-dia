@@ -1,0 +1,425 @@
+/* estilo.css: MOBILE-FIRST, com a identidade "madeira e mostarda".
+   Tudo é pensado primeiro para o celular; o @media no final só ajusta telas maiores.
+   Todas as combinações de texto e fundo passam no contraste WCAG AA (mínimo 4,5:1). */
+
+:root {
+  /* Paleta tirada da identidade do comércio */
+  --madeira-escura: #331a0e;
+  --madeira: #4a2716;
+  --madeira-clara: #6b3a20;
+  --mostarda: #f2b12e;
+  --mostarda-escura: #c98a12; /* sombra do botão */
+  --creme: #f7f1e6;
+  --areia: #efe4d2;
+  --linha: #e3d6c2;
+
+  --texto: #2a1a10;
+  --texto-suave: #6b5444;
+  --borda-campo: #8c7461; /* contraste 4,4:1 com o branco (mínimo para bordas: 3:1) */
+  --vermelho: #b3261e;
+  --vermelho-fundo: #fdecea;
+
+  --raio: 16px;
+  --raio-campo: 12px;
+  --altura-toque: 48px; /* mínimo recomendado para tocar com o dedo: 44px */
+  --altura-abas: 68px;
+  --sombra: 0 1px 2px rgba(51, 26, 14, 0.06), 0 4px 16px rgba(51, 26, 14, 0.08);
+  --fonte: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fonte-marca: Georgia, "Times New Roman", serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--fonte);
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--texto);
+  background: var(--creme);
+  -webkit-font-smoothing: antialiased;
+  /* espaço para a barra de abas fixa não cobrir o fim da página */
+  padding-bottom: calc(var(--altura-abas) + env(safe-area-inset-bottom) + 24px);
+}
+
+[hidden] { display: none !important; }
+
+/* ---------- Topo de madeira ---------- */
+
+.topo {
+  position: relative;
+  padding: calc(14px + env(safe-area-inset-top)) 20px 34px;
+  color: var(--creme);
+  /* Madeira feita só com CSS: emendas das tábuas + veios + luz no centro (como na foto) */
+  background:
+    repeating-linear-gradient(180deg, transparent 0 46px, rgba(0, 0, 0, 0.22) 46px 48px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 11px),
+    radial-gradient(ellipse 120% 90% at 50% 30%, var(--madeira-clara), var(--madeira) 55%, var(--madeira-escura));
+}
+
+.topo-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.marca {
+  margin: 0;
+  font-family: var(--fonte-marca);
+  font-style: italic;
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--mostarda);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.marca span { color: var(--creme); }
+
+.topo-data {
+  max-width: 560px;
+  margin: 2px auto 0;
+  font-size: 0.95rem;
+  color: rgba(247, 241, 230, 0.85);
+}
+.topo-data::first-letter { text-transform: uppercase; }
+
+.topo-slogan { display: none; }
+
+/* Tela de login: a madeira cresce e a marca fica no centro, como uma "entrada" */
+.pagina-login .topo { padding-top: calc(48px + env(safe-area-inset-top)); padding-bottom: 72px; text-align: center; }
+.pagina-login .topo-linha { justify-content: center; }
+.pagina-login .marca { font-size: 2.6rem; }
+.pagina-login .topo-data { display: none; }
+.pagina-login .topo-slogan {
+  display: block;
+  max-width: 300px;
+  margin: 8px auto 0;
+  color: rgba(247, 241, 230, 0.9);
+}
+.pagina-login .conteudo-login { margin-top: -40px; }
+
+.botao-sair {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1.5px solid rgba(247, 241, 230, 0.6);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--creme);
+  font-weight: 600;
+}
+
+/* ---------- Conteúdo ---------- */
+
+/* O conteúdo "sobe" sobre a madeira, como uma folha em cima da mesa */
+.conteudo {
+  position: relative;
+  max-width: 560px;
+  margin: -22px auto 0;
+  padding: 0 16px;
+}
+
+.conteudo-login h2 { margin: 0 0 4px; font-size: 1.5rem; }
+.conteudo-login .dica { margin-bottom: 20px; }
+
+/* Título de cada aba: em cima da madeira, com o traço mostarda */
+.titulo-secao {
+  position: relative;
+  margin: 0 0 14px;
+  padding: 10px 16px;
+  border-radius: var(--raio);
+  background: var(--creme);
+  font-size: 1.35rem;
+  box-shadow: var(--sombra);
+}
+.titulo-secao::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 1.05em;
+  margin-right: 10px;
+  vertical-align: -0.12em;
+  border-radius: 3px;
+  background: var(--mostarda);
+}
+
+.cartao {
+  background: #fff;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  padding: 20px 16px;
+  box-shadow: var(--sombra);
+}
+.vazio { color: var(--texto-suave); text-align: center; }
+
+/* ---------- Campos ---------- */
+
+label, legend {
+  display: block;
+  margin: 18px 0 6px;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--texto);
+}
+form > label:first-child { margin-top: 0; }
+
+input {
+  width: 100%;
+  min-height: var(--altura-toque);
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 1.05rem; /* 16px ou mais evita o zoom automático do iPhone ao tocar no campo */
+  color: var(--texto);
+  background: #fff;
+  border: 1.5px solid var(--borda-campo);
+  border-radius: var(--raio-campo);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input::placeholder { color: #8a7766; }
+
+/* Foco: borda marrom + brilho mostarda (bem visível, sem depender só da cor) */
+input:focus {
+  outline: none;
+  border-color: var(--madeira);
+  box-shadow: 0 0 0 4px rgba(242, 177, 46, 0.45);
+}
+button:focus-visible, .chip input:focus-visible + span {
+  outline: 3px solid var(--madeira);
+  outline-offset: 2px;
+}
+
+/* Campo de dinheiro: "R$" fixo à esquerda e número grande */
+.campo-dinheiro { position: relative; }
+.campo-dinheiro span {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-weight: 700;
+  color: var(--texto-suave);
+  pointer-events: none;
+}
+.campo-dinheiro input {
+  min-height: 56px;
+  padding-left: 48px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Campos que aparecem conforme a escolha (cartão / boleto): entram com um leve destaque */
+.grupo-condicional {
+  margin-top: 14px;
+  padding: 2px 14px 14px;
+  border-left: 4px solid var(--mostarda);
+  border-radius: 0 var(--raio-campo) var(--raio-campo) 0;
+  background: #fdf8ee;
+}
+.grupo-condicional label { margin-top: 12px; }
+
+/* ---------- Botões ---------- */
+
+button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* Botão principal mostarda com "degrau": afunda ao ser tocado */
+.botao-principal {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 24px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--mostarda);
+  color: var(--madeira-escura);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 0 var(--mostarda-escura);
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.botao-principal:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--mostarda-escura); }
+.botao-principal:disabled { opacity: 0.6; transform: none; }
+
+/* "Chips": botões grandes de escolha (por baixo são radio buttons, acessíveis) */
+.chips { border: 0; margin: 18px 0 0; padding: 0; min-width: 0; }
+.chips legend { margin: 0 0 8px; padding: 0; }
+.chips-lista { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { margin: 0; font-weight: 500; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; } /* esconde o círculo, mas segue acessível */
+.chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--linha);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--texto);
+  transition: background 0.15s, border-color 0.15s;
+}
+.chip:hover span { border-color: var(--borda-campo); }
+/* Escolhido: madeira + texto mostarda + ✓ (não depende só da cor) */
+.chip input:checked + span {
+  border-color: var(--madeira);
+  background: var(--madeira);
+  color: var(--mostarda);
+  font-weight: 700;
+}
+.chip input:checked + span::before { content: "✓"; margin-right: 6px; }
+
+/* Alternador Despesa | Fatura */
+.alternador {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--areia);
+}
+.alternador-botao {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--texto-suave);
+  font-weight: 650;
+}
+.alternador-botao[aria-pressed="true"] {
+  background: #fff;
+  color: var(--madeira);
+  box-shadow: 0 1px 3px rgba(51, 26, 14, 0.18);
+}
+
+/* ---------- Textos de apoio, total e erros ---------- */
+
+.dica { margin: 6px 0 0; font-size: 0.92rem; color: var(--texto-suave); }
+
+.nota {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: var(--raio-campo);
+  background: #fdf8ee;
+  border: 1px solid #f1dfb5;
+  font-size: 0.92rem;
+  color: var(--texto-suave);
+}
+
+.total-destaque {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 22px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--madeira);
+  color: var(--creme);
+}
+.total-destaque strong {
+  font-size: 1.6rem;
+  color: var(--mostarda);
+  font-variant-numeric: tabular-nums;
+}
+
+.erro {
+  margin: 18px 0 0;
+  padding: 12px 14px 12px 32px;
+  border-radius: var(--raio-campo);
+  border: 1px solid #f3c4bf;
+  background: var(--vermelho-fundo);
+  color: var(--vermelho);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.erro li + li { margin-top: 2px; }
+p.erro { padding-left: 14px; }
+
+/* Aviso temporário ("Despesa salva ✓") */
+.aviso {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--altura-abas) + env(safe-area-inset-bottom) + 14px);
+  z-index: 10;
+  max-width: 528px;
+  margin: 0 auto;
+  padding: 14px 18px;
+  border-left: 6px solid var(--mostarda);
+  border-radius: 14px;
+  background: var(--madeira-escura);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(51, 26, 14, 0.35);
+  animation: aparecer 0.2s ease-out;
+}
+
+@keyframes aparecer {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- Barra de abas ---------- */
+
+.abas {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: calc(var(--altura-abas) + env(safe-area-inset-bottom));
+  padding: 6px 4px env(safe-area-inset-bottom);
+  background: #fff;
+  border-top: 1px solid var(--linha);
+  box-shadow: 0 -4px 16px rgba(51, 26, 14, 0.06);
+}
+.abas button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  color: var(--texto-suave);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.icone {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 30px;
+  border-radius: 999px;
+  transition: background 0.15s;
+}
+.icone svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Aba ativa: "pílula" mostarda atrás do ícone e texto em marrom */
+.abas button[aria-current="page"] { color: var(--madeira); font-weight: 800; }
+.abas button[aria-current="page"] .icone { background: var(--mostarda); }
+
+/* Quem prefere menos movimento (configuração do aparelho) não vê animações */
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+/* Telas maiores (notebook): mesmo layout, com mais respiro */
+@media (min-width: 768px) {
+  .topo { padding-bottom: 40px; }
+  .abas {
+    max-width: 560px;
+    margin: 0 auto;
+    border: 1px solid var(--linha);
+    border-radius: 18px 18px 0 0;
+  }
+}

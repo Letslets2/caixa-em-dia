@@ -12,3 +12,6 @@ data/
 # Logs e cobertura de testes
 *.log
 coverage/
+
+# Configurações locais do editor/assistente
+.claude/

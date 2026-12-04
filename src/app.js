@@ -4,6 +4,7 @@
 // criarApp recebe o banco de fora (injeção de dependência):
 // o server.js passa o banco real e os testes passam um banco em memória (ou um banco falso).
 
+const path = require('path');
 const express = require('express');
 const { criarDespesasRepositorio } = require('./repositorios/despesasRepositorio');
 const { criarDespesasServico } = require('./servicos/despesasServico');
@@ -30,6 +31,24 @@ function criarApp({ db, autenticacao = {} }) {
   const autenticacaoServico = criarAutenticacaoServico(autenticacao);
 
   const app = express();
+
+  // Cabeçalhos de segurança em todas as respostas.
+  // A Content-Security-Policy diz ao navegador para só executar scripts e estilos
+  // vindos do próprio servidor: mesmo que alguém conseguisse injetar um <script> na página,
+  // ele não rodaria (proteção contra XSS, que poderia roubar o token de login).
+  app.use((req, res, next) => {
+    res.set({
+      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; "
+        + "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+      'X-Content-Type-Options': 'nosniff', // não "adivinha" o tipo do arquivo
+      'Referrer-Policy': 'no-referrer',
+    });
+    next();
+  });
+
+  // A tela (HTML, CSS e JS da pasta public/) é aberta: a página de login precisa carregar
+  // sem token. Os DADOS continuam protegidos, porque a tela busca tudo pela API com o token.
+  app.use(express.static(path.join(__dirname, '..', 'public')));
 
   // Permite que a API entenda requisições com corpo em JSON (ex.: ao cadastrar uma despesa).
   app.use(express.json());

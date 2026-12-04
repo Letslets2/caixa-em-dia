@@ -9,7 +9,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "jest",
-    "gerar-hash": "node scripts/gerarHash.js"
+    "gerar-hash": "node scripts/gerarHash.js",
+    "demo": "node scripts/demo.js"
   },
   "engines": {
     "node": ">=20.12"

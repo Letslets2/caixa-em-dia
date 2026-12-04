@@ -12,6 +12,7 @@ Criado para o comércio da minha família, que hoje não tem nenhum controle das
 
 - **Node.js + Express**: API REST
 - **SQLite** (via libSQL): banco de dados
+- **HTML, CSS e JavaScript puro**: tela mobile-first servida pelo próprio Express, sem framework
 - **bcrypt + JWT**: senha de acesso guardada só como hash e login por token
 - **Jest + supertest**: testes de unidade e de integração
 - **GitHub Actions**: roda os testes automaticamente a cada envio (CI)
@@ -38,7 +39,13 @@ npm run gerar-hash   # pede a senha de acesso e cria o arquivo .env
 npm run dev
 ```
 
-A API sobe em `http://localhost:3000`. Para conferir se está no ar: `GET /health`. Sem a senha configurada, o servidor não sobe.
+Abra `http://localhost:3000` no navegador (ou no celular, pelo IP do computador na mesma rede Wi-Fi). Para conferir se a API está no ar: `GET /health`. Sem a senha configurada, o servidor não sobe.
+
+**Modo demonstração** (banco separado com dados fictícios, porta 3001, senha `demonstracao`):
+
+```bash
+npm run demo
+```
 
 ## Acesso
 
@@ -96,7 +103,7 @@ Exemplo de despesa:
 - [x] Caixa do dia e lucro do mês
 - [x] Faturas dos cartões e lista de contas a pagar
 - [x] Senha de acesso e testes automáticos no GitHub (CI)
-- [ ] Tela mobile-first
+- [ ] Tela mobile-first (login, lançar despesa ou fatura e caixa do dia prontos; contas a pagar e resumo em andamento)
 - [ ] Lançamento por texto livre com IA local (Ollama)
 - [ ] Agente para perguntas sobre as finanças
 
@@ -118,4 +125,7 @@ Exemplo de despesa:
 - **Segredos fora do código**: hash e segredo ficam no `.env` (fora do Git); o repositório só tem o `.env.example`. Sem configuração, o servidor se recusa a subir (falha cedo) em vez de ficar aberto.
 - **Limite de tentativas no login**: dificulta adivinhar a senha testando várias.
 - **CI no Node 20 e 22**: garante que o código no GitHub sempre passa nos testes, nas duas versões suportadas.
+- **Tela sem framework**: são poucas telas e o Express já entrega os arquivos; sem etapa de build e sem segundo deploy. O CSS é escrito primeiro para o celular.
+- **Reais para centavos pelo texto**: "340,50" é separado na vírgula e vira 34050, sem multiplicar por 100 (em ponto flutuante, 0,29 × 100 dá 28,999...). As funções de formato rodam no navegador e nos testes do Jest.
+- **Proteção contra XSS**: textos digitados entram na página só com `textContent` (nunca `innerHTML`) e o cabeçalho Content-Security-Policy só permite scripts do próprio servidor.
 - **Data de hoje como parâmetro**: a regra de "vencida / vence em breve" recebe a data de hoje, então os testes simulam qualquer dia, inclusive os limites (0, 7 e 8 dias).

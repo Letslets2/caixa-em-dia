@@ -1,0 +1,351 @@
+// tela.js: o comportamento da tela (login, abas e formulários).
+//
+// SEGURANÇA: todo texto que vem do usuário ou da API entra na página com textContent,
+// NUNCA com innerHTML. Assim, se alguém digitar "<script>...", aparece como texto e não executa (XSS).
+
+(function () {
+  const { reaisParaCentavos, centavosParaReais, centavosParaCampo, dataParaBr, hojeIso } = window.Formatos;
+  const { Api } = window;
+  const $ = (id) => document.getElementById(id);
+
+  const CATEGORIAS = ['Alimentos', 'Bebidas', 'Quentinhas', 'Descartáveis', 'Gás', 'Outros'];
+  const FORMAS_PAGAMENTO = [
+    { valor: 'dinheiro', rotulo: 'Dinheiro' },
+    { valor: 'pix', rotulo: 'Pix' },
+    { valor: 'cartao', rotulo: 'Cartão' },
+    { valor: 'boleto', rotulo: 'Boleto' },
+  ];
+
+  // ---------- Ajudantes ----------
+
+  let temporizadorAviso;
+  function mostrarAviso(texto) {
+    const aviso = $('aviso');
+    aviso.textContent = texto;
+    aviso.hidden = false;
+    clearTimeout(temporizadorAviso);
+    temporizadorAviso = setTimeout(() => { aviso.hidden = true; }, 3500);
+  }
+
+  // Mostra uma lista de problemas numa <ul class="erro"> (ou esconde, se a lista estiver vazia).
+  function mostrarErros(lista, problemas) {
+    lista.replaceChildren(...problemas.map((texto) => {
+      const item = document.createElement('li');
+      item.textContent = texto;
+      return item;
+    }));
+    lista.hidden = problemas.length === 0;
+  }
+
+  // Mensagens da API para a pessoa: a lista de detalhes (validação) ou a mensagem geral.
+  function problemasDoErro(erro) {
+    return erro.detalhes?.length ? erro.detalhes : [erro.message];
+  }
+
+  // Trava o botão enquanto salva (evita salvar duas vezes com dois toques).
+  async function enquantoSalva(form, acao) {
+    const botao = form.querySelector('button[type="submit"]');
+    botao.disabled = true;
+    try {
+      await acao();
+    } finally {
+      botao.disabled = false;
+    }
+  }
+
+  // Cria os "chips" (botões grandes de escolha). Por baixo são radio buttons:
+  // funcionam com teclado e leitor de tela.
+  function criarChips(fieldset, nome, opcoes) {
+    const lista = document.createElement('div');
+    lista.className = 'chips-lista';
+    for (const { valor, rotulo } of opcoes) {
+      const label = document.createElement('label');
+      label.className = 'chip';
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = nome;
+      input.value = valor;
+      const texto = document.createElement('span');
+      texto.textContent = rotulo;
+      label.append(input, texto);
+      lista.append(label);
+    }
+    fieldset.append(lista);
+  }
+
+  function escolhido(form, nome) {
+    return form.querySelector(`input[name="${nome}"]:checked`)?.value;
+  }
+
+  function preencherSugestoes(datalist, valores) {
+    datalist.replaceChildren(...[...valores].sort().map((valor) => {
+      const opcao = document.createElement('option');
+      opcao.value = valor;
+      return opcao;
+    }));
+  }
+
+  // Sugestões de cartões e estabelecimentos já usados (os nomes reais não ficam no código).
+  async function carregarSugestoes() {
+    try {
+      const [despesas, faturas] = await Promise.all([Api.chamar('GET', '/despesas'), Api.chamar('GET', '/faturas')]);
+      const cartoes = new Set([...despesas.corpo, ...faturas.corpo].map((d) => d.cartao).filter(Boolean));
+      const estabelecimentos = new Set(despesas.corpo.map((d) => d.estabelecimento));
+      preencherSugestoes($('lista-cartoes'), cartoes);
+      preencherSugestoes($('lista-estabelecimentos'), estabelecimentos);
+    } catch {
+      // Sem sugestões a tela continua funcionando.
+    }
+  }
+
+  // ---------- Login e navegação ----------
+
+  function mostrarLogin(mensagem) {
+    document.body.classList.add('pagina-login');
+    $('tela-sistema').hidden = true;
+    $('abas').hidden = true;
+    $('botao-sair').hidden = true;
+    $('tela-login').hidden = false;
+    $('erro-login').textContent = mensagem || '';
+    $('erro-login').hidden = !mensagem;
+    $('senha').focus();
+  }
+
+  function mostrarSistema() {
+    document.body.classList.remove('pagina-login');
+    $('tela-login').hidden = true;
+    $('tela-sistema').hidden = false;
+    $('abas').hidden = false;
+    $('botao-sair').hidden = false;
+    abrirAba('aba-lancar');
+    carregarSugestoes();
+  }
+
+  function abrirAba(idAba) {
+    for (const aba of document.querySelectorAll('.aba')) {
+      aba.hidden = aba.id !== idAba;
+    }
+    for (const botao of document.querySelectorAll('#abas button')) {
+      if (botao.dataset.aba === idAba) botao.setAttribute('aria-current', 'page');
+      else botao.removeAttribute('aria-current');
+    }
+    window.scrollTo(0, 0);
+    if (idAba === 'aba-caixa') carregarCaixa();
+  }
+
+  $('form-login').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    const form = evento.target;
+    await enquantoSalva(form, async () => {
+      try {
+        await Api.entrar($('senha').value);
+        $('senha').value = '';
+        mostrarSistema();
+      } catch (erro) {
+        $('erro-login').textContent = erro.message;
+        $('erro-login').hidden = false;
+      }
+    });
+  });
+
+  $('botao-sair').addEventListener('click', () => {
+    Api.sair();
+    mostrarLogin();
+  });
+
+  $('abas').addEventListener('click', (evento) => {
+    const botao = evento.target.closest('button[data-aba]');
+    if (botao) abrirAba(botao.dataset.aba);
+  });
+
+  // ---------- Lançar: despesa ou fatura ----------
+
+  for (const botao of document.querySelectorAll('.alternador-botao')) {
+    botao.addEventListener('click', () => {
+      for (const outro of document.querySelectorAll('.alternador-botao')) {
+        const ativo = outro === botao;
+        outro.setAttribute('aria-pressed', String(ativo));
+        $(outro.dataset.form).hidden = !ativo;
+      }
+    });
+  }
+
+  criarChips($('despesa-categorias'), 'categoria', CATEGORIAS.map((c) => ({ valor: c, rotulo: c })));
+  criarChips($('despesa-formas'), 'forma_pagamento', FORMAS_PAGAMENTO);
+
+  // Campo do cartão só para cartão; vencimento só para boleto.
+  $('despesa-formas').addEventListener('change', () => {
+    const forma = escolhido($('form-despesa'), 'forma_pagamento');
+    $('grupo-cartao').hidden = forma !== 'cartao';
+    $('grupo-vencimento').hidden = forma !== 'boleto';
+  });
+
+  function prepararFormDespesa() {
+    $('form-despesa').reset();
+    $('grupo-cartao').hidden = true;
+    $('grupo-vencimento').hidden = true;
+    $('despesa-data').value = hojeIso();
+    $('despesa-data').max = hojeIso(); // não deixa escolher data no futuro
+    mostrarErros($('erro-despesa'), []);
+  }
+
+  $('form-despesa').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    const form = evento.target;
+    const forma = escolhido(form, 'forma_pagamento');
+    const valor = reaisParaCentavos($('despesa-valor').value);
+
+    // Conferência na tela, com mensagens simples. A API confere tudo de novo (nunca confiar só na tela).
+    const problemas = [];
+    if (!valor) problemas.push('Digite o valor. Exemplo: 340,50');
+    if (!escolhido(form, 'categoria')) problemas.push('Escolha a categoria');
+    if (!$('despesa-descricao').value.trim()) problemas.push('Diga o que comprou');
+    if (!$('despesa-estabelecimento').value.trim()) problemas.push('Diga onde comprou');
+    if (!forma) problemas.push('Escolha como pagou');
+    if (forma === 'cartao' && !$('despesa-cartao').value.trim()) problemas.push('Diga qual cartão');
+    if (forma === 'boleto' && !$('despesa-vencimento').value) problemas.push('Escolha o vencimento do boleto');
+    mostrarErros($('erro-despesa'), problemas);
+    if (problemas.length) return;
+
+    const despesa = {
+      descricao: $('despesa-descricao').value.trim(),
+      categoria: escolhido(form, 'categoria'),
+      estabelecimento: $('despesa-estabelecimento').value.trim(),
+      valor_centavos: valor,
+      forma_pagamento: forma,
+      data_compra: $('despesa-data').value,
+    };
+    if (forma === 'cartao') despesa.cartao = $('despesa-cartao').value.trim();
+    if (forma === 'boleto') despesa.vencimento = $('despesa-vencimento').value;
+
+    await enquantoSalva(form, async () => {
+      try {
+        await Api.chamar('POST', '/despesas', despesa);
+        mostrarAviso(forma === 'boleto'
+          ? `Boleto de ${centavosParaReais(valor)} salvo ✓ (vence ${dataParaBr(despesa.vencimento)})`
+          : `Despesa de ${centavosParaReais(valor)} salva ✓`);
+        prepararFormDespesa();
+        carregarSugestoes();
+        $('despesa-valor').focus();
+      } catch (erro) {
+        mostrarErros($('erro-despesa'), problemasDoErro(erro));
+      }
+    });
+  });
+
+  $('form-fatura').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    const form = evento.target;
+    const valor = reaisParaCentavos($('fatura-valor').value);
+
+    const problemas = [];
+    if (!$('fatura-cartao').value.trim()) problemas.push('Diga qual cartão');
+    if (!valor) problemas.push('Digite o valor. Exemplo: 1.250,00');
+    if (!$('fatura-vencimento').value) problemas.push('Escolha o vencimento');
+    mostrarErros($('erro-fatura'), problemas);
+    if (problemas.length) return;
+
+    const fatura = { cartao: $('fatura-cartao').value.trim(), valor_centavos: valor, vencimento: $('fatura-vencimento').value };
+
+    await enquantoSalva(form, async () => {
+      try {
+        await Api.chamar('POST', '/faturas', fatura);
+        mostrarAviso(`Fatura ${fatura.cartao} salva ✓ (vence ${dataParaBr(fatura.vencimento)})`);
+        form.reset();
+        carregarSugestoes();
+      } catch (erro) {
+        mostrarErros($('erro-fatura'), problemasDoErro(erro));
+      }
+    });
+  });
+
+  // ---------- Caixa do dia ----------
+
+  const CAMPOS_CAIXA = [
+    { id: 'caixa-cartao', campo: 'cartao_centavos', nome: 'Cartão' },
+    { id: 'caixa-pix', campo: 'pix_centavos', nome: 'Pix' },
+    { id: 'caixa-dinheiro', campo: 'dinheiro_centavos', nome: 'Dinheiro' },
+  ];
+
+  // Campo vazio vale zero (ex.: dia sem nenhum Pix).
+  const valorDoCampo = (id) => ($(id).value.trim() === '' ? 0 : reaisParaCentavos($(id).value));
+
+  function atualizarTotalCaixa() {
+    const valores = CAMPOS_CAIXA.map(({ id }) => valorDoCampo(id));
+    $('caixa-total').textContent = valores.includes(null)
+      ? 'confira os valores'
+      : centavosParaReais(valores.reduce((soma, v) => soma + v, 0));
+  }
+
+  // Ao abrir a aba ou trocar o dia: se o dia já tem caixa, mostra os valores para corrigir.
+  async function carregarCaixa() {
+    const campoData = $('caixa-data');
+    if (!campoData.value) campoData.value = hojeIso();
+    campoData.max = hojeIso();
+    mostrarErros($('erro-caixa'), []);
+
+    const data = campoData.value;
+    try {
+      const { corpo } = await Api.chamar('GET', `/fechamentos?mes=${data.slice(0, 7)}`);
+      const existente = corpo.find((f) => f.data === data);
+      for (const { id, campo } of CAMPOS_CAIXA) {
+        $(id).value = existente ? centavosParaCampo(existente[campo]) : '';
+      }
+      $('caixa-situacao').textContent = existente
+        ? `O caixa de ${dataParaBr(data)} já foi salvo. Se precisar, corrija e salve de novo.`
+        : `Ainda não tem caixa salvo em ${dataParaBr(data)}.`;
+    } catch (erro) {
+      $('caixa-situacao').textContent = '';
+      mostrarErros($('erro-caixa'), problemasDoErro(erro));
+    }
+    atualizarTotalCaixa();
+  }
+
+  $('caixa-data').addEventListener('change', carregarCaixa);
+  for (const { id } of CAMPOS_CAIXA) {
+    $(id).addEventListener('input', atualizarTotalCaixa);
+  }
+
+  $('form-caixa').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    const form = evento.target;
+    const data = $('caixa-data').value;
+
+    const problemas = [];
+    if (!data) problemas.push('Escolha o dia');
+    const valores = {};
+    for (const { id, campo, nome } of CAMPOS_CAIXA) {
+      valores[campo] = valorDoCampo(id);
+      if (valores[campo] === null) problemas.push(`Valor de ${nome} inválido. Exemplo: 150,00`);
+    }
+    mostrarErros($('erro-caixa'), problemas);
+    if (problemas.length) return;
+
+    await enquantoSalva(form, async () => {
+      try {
+        const { status, corpo } = await Api.chamar('PUT', `/fechamentos/${data}`, valores);
+        // 201 = criou agora; 200 = corrigiu um caixa que já existia.
+        mostrarAviso(`${status === 201 ? 'Caixa salvo' : 'Caixa corrigido'} ✓ Total: ${centavosParaReais(corpo.total_centavos)}`);
+        await carregarCaixa();
+      } catch (erro) {
+        mostrarErros($('erro-caixa'), problemasDoErro(erro));
+      }
+    });
+  });
+
+  // ---------- Início ----------
+
+  // Data de hoje no topo, por extenso (ex.: "quinta-feira, 3 de dezembro").
+  $('hoje-texto').textContent = new Date().toLocaleDateString('pt-BR', {
+    weekday: 'long', day: 'numeric', month: 'long',
+  });
+
+  Api.aoPerderLogin = () => mostrarLogin('Seu login expirou. Entre de novo.');
+  prepararFormDespesa();
+
+  if (Api.estaLogado()) {
+    mostrarSistema();
+  } else {
+    mostrarLogin();
+  }
+})();
