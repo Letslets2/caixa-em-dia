@@ -2,11 +2,22 @@
 
 [![Testes](https://github.com/Letslets2/caixa-em-dia/actions/workflows/testes.yml/badge.svg)](https://github.com/Letslets2/caixa-em-dia/actions/workflows/testes.yml)
 
-Controle financeiro simples para pequenos comércios: contas a pagar, caixa do dia e lucro do mês.
+Controle financeiro simples para pequenos comércios: contas a pagar, caixa do dia e lucro do mês, com uma IA local que lança despesas por frase, explica o mês e responde perguntas sobre as finanças.
 
-Criado para o comércio da minha família, que hoje não tem nenhum controle das contas e não sabe dizer se está lucrando. O sistema precisa ser simples a ponto de ser usado no celular por quem não é da área de tecnologia.
+Criado para o comércio da minha família, que não tinha controle das contas e não sabia dizer se estava lucrando. O maior prejuízo vinha de contas esquecidas. Por isso o sistema precisa ser simples a ponto de ser usado no celular por quem não é da área de tecnologia.
 
-> 🚧 **Em desenvolvimento.** Este README é atualizado a cada etapa.
+**Situação:** funcional e testado (217 testes automáticos, rodando no GitHub a cada envio). O próximo passo é colocar em uso no comércio.
+
+## Destaques
+
+- **Contas a pagar em primeiro lugar**: boletos e faturas pendentes, com o que está vencido ou vence em até 7 dias em destaque.
+- **Lucro do mês de verdade**: entradas (caixa do dia) menos saídas por categoria, pelo regime de competência.
+- **IA que roda no próprio computador** (Ollama + Qwen 3 de 4B), com os dados financeiros sem sair da máquina:
+  - **Preencher com IA**: "comprei 340 de carne no frigorífico, boleto pra dia 15" vira um formulário preenchido para conferir.
+  - **Explicar o mês**: o sistema calcula os números e a IA escreve 2 ou 3 frases simples, conferidas valor por valor.
+  - **Agente de perguntas**: "quanto gastei com bebida no mês passado?". A IA escolhe ferramentas só de leitura, o sistema executa e a resposta é conferida.
+- **IA medida com números**: avaliações próprias com casos de resposta conhecida. Preencher com IA: 13 de 15 frases certas e 100% nos valores. Agente: 10 de 11 perguntas certas e a ferramenta certa em todas.
+- **O sistema funciona sem a IA**: com o Ollama desligado, as funções de IA somem da tela e o resto continua igual.
 
 ## Telas
 
@@ -16,15 +27,39 @@ Feitas primeiro para o celular. Prints do modo demonstração, com **dados fict�
 |---|---|---|---|
 | ![Contas a pagar](docs/prints/contas.png) | ![Lançar despesa](docs/prints/lancar.png) | ![Caixa do dia](docs/prints/caixa.png) | ![Resumo do mês](docs/prints/resumo.png) |
 
+| Preencher com IA | Explicar o mês | Perguntar (agente) |
+|---|---|---|
+| ![Preencher com IA](docs/prints/preencher-ia.png) | ![Explicar o mês](docs/prints/explicar-mes.png) | ![Perguntar](docs/prints/perguntar.png) |
+
+## Como a IA é usada
+
+As três funções seguem as mesmas regras:
+
+1. **A IA extrai e escreve; o código calcula e confere.** Datas, centavos, totais e comparações são feitos em JavaScript. A IA nunca faz conta.
+2. **Formato de resposta fixo.** O Ollama recebe um JSON Schema e o modelo é obrigado a responder exatamente nesse formato, com opções limitadas às do sistema. A temperatura 0 deixa as respostas previsíveis.
+3. **Nada é salvo pela IA.** Ela preenche o formulário e quem confere e salva é a pessoa. O agente só tem ferramentas de leitura.
+4. **Toda resposta com números é conferida.** Cada valor em R$ precisa ter vindo do sistema. Se a IA errar um, a resposta é recusada ou trocada por um texto montado pelo código.
+5. **Medida com avaliações, não com "parece bom".** `npm run avaliar-ia` e `npm run avaliar-agente` rodam casos com resposta conhecida contra o modelo real e mostram o acerto e o tempo. Foi assim que o modelo de 4B foi escolhido no lugar do de 1,7B, que era 3 vezes mais rápido mas inventava dados.
+
+**O agente por dentro:**
+
+```
+pergunta → IA escolhe a ferramenta → código confere os parâmetros e executa
+         → resultado volta para a IA → (até 3 consultas) → resposta
+         → código confere os valores → resposta aprovada ou recusada → registro
+```
+
+Ferramentas: `resumo_do_mes`, `contas_a_pagar` e `buscar_despesas`. Cada pergunta fica registrada (`GET /ia/registros`) com as ferramentas, os parâmetros, o tempo de cada passo e se a resposta foi aprovada.
+
 ## Tecnologias
 
 - **Node.js + Express**: API REST
 - **SQLite** (via libSQL): banco de dados
 - **HTML, CSS e JavaScript puro**: tela mobile-first servida pelo próprio Express, sem framework
 - **bcrypt + JWT**: senha de acesso guardada só como hash e login por token
+- **Ollama + Qwen 3 (4B)**: IA local, rodando no processador de um notebook comum
 - **Jest + supertest**: testes de unidade e de integração
-- **GitHub Actions**: roda os testes automaticamente a cada envio (CI)
-- **Ollama + Qwen 3 (4B)**: IA que roda no próprio computador, para lançar despesas escrevendo uma frase
+- **GitHub Actions**: roda os testes automaticamente a cada envio, no Node 20 e 22 (CI)
 
 ## Arquitetura
 
@@ -34,6 +69,18 @@ O código é organizado em camadas, cada uma com uma responsabilidade:
 Rota        → recebe a requisição HTTP e devolve a resposta
 Serviço     → regras do negócio e validação
 Repositório → acesso ao banco (todo o SQL fica aqui)
+```
+
+```
+src/
+  app.js, server.js   montagem da API / liga o servidor
+  rotas/              HTTP de cada parte
+  servicos/           regras do negócio (inclusive o serviço de IA)
+  repositorios/       SQL
+  ia/                 provedor do Ollama, prompts, conferências, agente e ferramentas
+public/               a tela (HTML, CSS e JS puro)
+scripts/              senha (gerar-hash), modo demonstração e avaliações da IA
+tests/                testes de integração (API) e de unidade
 ```
 
 Erros são tratados em um único lugar: validação responde **400**, falta de login **401**, recurso inexistente **404**, conflito **409**, excesso de tentativas de login **429**, IA indisponível **503** e falhas inesperadas **500**, sem expor detalhes internos.
@@ -46,6 +93,7 @@ Requisitos: Node.js 20.12 ou superior.
 npm install
 npm run gerar-hash   # pede a senha de acesso e cria o arquivo .env
 npm run dev
+npm test             # roda os testes
 ```
 
 Abra `http://localhost:3000` no navegador (ou no celular, pelo IP do computador na mesma rede Wi-Fi). Para conferir se a API está no ar: `GET /health`. Sem a senha configurada, o servidor não sobe.
@@ -56,7 +104,7 @@ Abra `http://localhost:3000` no navegador (ou no celular, pelo IP do computador 
 npm run demo
 ```
 
-**IA (opcional):** instale o [Ollama](https://ollama.com) e baixe o modelo. Com o Ollama ligado, aparece na aba Lançar o campo "Escreva do seu jeito". Sem ele, o sistema funciona normalmente e o campo fica escondido.
+**IA (opcional):** instale o [Ollama](https://ollama.com) e baixe o modelo. Com o Ollama ligado, aparecem o campo "Escreva do seu jeito" na aba Lançar e a aba Perguntar. "Explicar o mês" funciona sempre: sem IA, usa um texto montado pelo sistema.
 
 ```bash
 ollama pull qwen3:4b
@@ -64,26 +112,17 @@ ollama pull qwen3:4b
 
 Para usar outro modelo ou outro endereço, defina `OLLAMA_MODELO` e `OLLAMA_URL` no `.env`.
 
-**Avaliação da IA** (precisa do Ollama ligado; não roda no CI): 15 frases com a resposta esperada, mostrando o acerto por campo, o tempo e os erros. Passe outro modelo para comparar.
+**Avaliações da IA** (precisam do Ollama ligado; não rodam no CI). Passe outro modelo para comparar:
 
 ```bash
-npm run avaliar-ia
+npm run avaliar-ia                 # 15 frases: acerto por campo, tempo e erros
 npm run avaliar-ia -- qwen3:1.7b
-```
-
-**Avaliação do agente** (também precisa do Ollama): monta um banco na memória com dados fictícios conhecidos e faz 11 perguntas, conferindo a ferramenta escolhida, os filtros, os valores da resposta e se ela foi aprovada.
-
-```bash
-npm run avaliar-agente
+npm run avaliar-agente             # 11 perguntas sobre um banco fictício: ferramenta, filtros, valores
 ```
 
 ## Acesso
 
 O comércio tem uma senha de acesso. `POST /login` com `{ "senha": "..." }` devolve um token válido por 30 dias, que deve ir em todas as outras requisições no cabeçalho `Authorization: Bearer <token>`. Só `/health` e `/login` são abertas. Depois de 5 senhas erradas em 15 minutos, o login fica bloqueado temporariamente.
-
-```bash
-npm test
-```
 
 ## Rotas
 
@@ -106,10 +145,10 @@ npm test
 | DELETE | `/faturas/:id` | Apaga uma fatura |
 | GET | `/contas-a-pagar` | Boletos e faturas pendentes, com vencidas e próximas do vencimento em destaque |
 | GET | `/ia/status` | Diz se a IA está ligada e qual modelo usa |
+| POST | `/ia/interpretar` | Transforma uma frase (`{ "texto": "gás 125 no pix" }`) numa proposta de despesa ou fatura, sem salvar |
 | GET | `/ia/resumo?mes=AAAA-MM` | Explica o mês em 2 ou 3 frases simples (texto da IA conferido, ou texto padrão) |
 | POST | `/ia/perguntar` | Agente: responde uma pergunta (`{ "pergunta": "quanto gastei com bebida em novembro?" }`) consultando o sistema |
 | GET | `/ia/registros?limite=20` | O que o agente fez em cada pergunta: ferramentas, parâmetros, tempo e situação |
-| POST | `/ia/interpretar` | Transforma uma frase (`{ "texto": "gás 125 no pix" }`) numa proposta de despesa ou fatura, sem salvar |
 
 Exemplo de despesa:
 
@@ -128,60 +167,62 @@ Exemplo de despesa:
 
 **Lucro do mês** = entradas (fechamentos de caixa) − saídas (despesas pela data da compra). Pode ser negativo. Faturas de cartão não entram no lucro.
 
-**Preencher com IA:** a resposta traz a `proposta` (os campos do formulário), `avisos` (o que faltou, ex.: "Escolha a categoria") e `metricas` (modelo, tempo e tokens). Nada é salvo: a pessoa confere na tela e toca em Salvar.
-
-**Explicar o mês:** o sistema calcula os números (lucro, maior gasto, comparação com o mês anterior) e a IA só escreve o texto. Todo valor em reais e toda porcentagem do texto são conferidos com os números calculados; se a IA errar um, ou estiver desligada, a resposta usa um texto montado pelo próprio sistema. O campo `fonte` diz qual foi usado (`ia` ou `padrao`).
-
-**Agente de perguntas:** a IA escolhe, passo a passo, qual ferramenta usar (`resumo_do_mes`, `contas_a_pagar` ou `buscar_despesas`), o sistema executa e devolve o resultado, e a IA escreve a resposta. As ferramentas são só de leitura, têm os parâmetros conferidos e devolvem valores já formatados; a resposta só é aceita se todo valor em R$ tiver vindo de uma ferramenta. No máximo 3 consultas por pergunta. Se a consulta for do mês atual, a resposta sempre diz que os números são parciais. Cada pergunta fica registrada em `registros_ia` (horários em UTC), inclusive as recusadas e as que deram erro. Na tela, a aba Perguntar (que só aparece com a IA ligada) tem sugestões de perguntas para tocar.
-
 **Contas a pagar:** cada conta vem com os dias até o vencimento e uma situação: `vencida` (já passou), `vence_em_breve` (de hoje até 7 dias) ou `em_dia`.
 
-## Planejamento
+**Preencher com IA:** a resposta traz a `proposta` (os campos do formulário), `avisos` (o que faltou, ex.: "Escolha a categoria") e `metricas` (modelo, tempo e tokens).
 
-- [x] Servidor, rota de saúde e testes
-- [x] Banco de dados e contas a pagar
-- [x] Validação, camadas e tratamento de erros
-- [x] Caixa do dia e lucro do mês
-- [x] Faturas dos cartões e lista de contas a pagar
-- [x] Senha de acesso e testes automáticos no GitHub (CI)
-- [x] Tela mobile-first
-- [x] Lançamento por texto livre com IA local (Ollama)
-- [x] Resumo do mês explicado pela IA, com avaliação da IA
-- [x] Agente para perguntas sobre as finanças, com tela (aba Perguntar) e avaliação
+**Explicar o mês:** o campo `fonte` diz se o texto veio da IA (`ia`) ou do sistema (`padrao`), e `motivo` explica por quê (IA desligada, texto recusado ou mês sem lançamentos).
+
+**Agente:** `aprovada` diz se a resposta passou na conferência e `ferramentas_usadas` lista o que foi consultado. Os registros guardam horários em UTC.
 
 ## Decisões técnicas
 
-- **`app.js` separado de `server.js`**: o `app.js` define as rotas e o `server.js` só liga o servidor. Assim os testes usam a API sem abrir uma porta de rede.
-- **Dados reais fora do repositório**: o banco local fica no `.gitignore`; exemplos e prints usam dados fictícios.
+### Dados e regras do negócio
+
 - **Valores em centavos (inteiros)**: evita erros de ponto flutuante do JavaScript (`0.1 + 0.2 !== 0.3`).
 - **Datas no padrão ISO (AAAA-MM-DD)**: ficam em ordem cronológica e são fáceis de filtrar por mês; o formato brasileiro aparece só na tela.
-- **SQLite**: o sistema é usado por poucas pessoas em um comércio pequeno; não exige servidor de banco e simplifica testes e deploy. Como o SQL está isolado no repositório, migrar para MySQL ou PostgreSQL mexeria só nessa camada.
-- **Banco injetado no app**: os testes usam um banco em memória (e um banco falso para simular falhas), sem tocar nos dados reais.
-- **Lucro por regime de competência**: a compra no cartão conta no mês em que foi feita; a fatura é só um lembrete de pagamento.
+- **Lucro por regime de competência**: a compra no cartão conta no mês em que foi feita; a fatura é só um lembrete de pagamento, para não contar duas vezes.
 - **Fechamento com PUT na data**: cada dia tem um único fechamento; enviar de novo corrige em vez de duplicar (idempotência).
 - **Total do caixa calculado, não guardado**: evita que o total fique diferente da soma de cartão, Pix e dinheiro.
 - **Contas a pagar com `UNION ALL`**: boletos e faturas ficam em tabelas diferentes, mas o banco junta e ordena as duas numa lista só.
 - **Diferença de dias em UTC**: no horário local um dia pode ter 23 ou 25 horas (horário de verão), o que faria a conta errar por um dia.
+- **Data de hoje como parâmetro**: a regra de "vencida / vence em breve" recebe a data de hoje, então os testes simulam qualquer dia, inclusive os limites (0, 7 e 8 dias).
+- **SQLite**: o sistema é usado por poucas pessoas em um comércio pequeno; não exige servidor de banco e simplifica testes e deploy. Como o SQL está isolado no repositório, migrar para MySQL ou PostgreSQL mexeria só nessa camada.
+
+### Arquitetura e testes
+
+- **`app.js` separado de `server.js`**: o `app.js` define as rotas e o `server.js` só liga o servidor. Assim os testes usam a API sem abrir uma porta de rede.
+- **Dependências injetadas**: o app recebe o banco e o provedor de IA de fora. Os testes usam um banco em memória e um provedor de IA falso, rápidos e sem tocar nos dados reais nem precisar de IA instalada.
+- **CI no Node 20 e 22**: garante que o código no GitHub sempre passa nos testes, nas duas versões suportadas.
+
+### Segurança
+
 - **Senha só como hash bcrypt**: o sistema nunca guarda a senha. O bcrypt é lento de propósito e usa salt, o que torna inviável descobrir a senha a partir do hash.
 - **Login por token JWT**: a API não guarda sessões; o token é assinado com um segredo do servidor, vale 30 dias (para não pedir senha toda hora no celular) e o algoritmo é fixado na verificação.
 - **Segredos fora do código**: hash e segredo ficam no `.env` (fora do Git); o repositório só tem o `.env.example`. Sem configuração, o servidor se recusa a subir (falha cedo) em vez de ficar aberto.
 - **Limite de tentativas no login**: dificulta adivinhar a senha testando várias.
-- **CI no Node 20 e 22**: garante que o código no GitHub sempre passa nos testes, nas duas versões suportadas.
-- **Tela sem framework**: são poucas telas e o Express já entrega os arquivos; sem etapa de build e sem segundo deploy. O CSS é escrito primeiro para o celular.
-- **Reais para centavos pelo texto**: "340,50" é separado na vírgula e vira 34050, sem multiplicar por 100 (em ponto flutuante, 0,29 × 100 dá 28,999...). As funções de formato rodam no navegador e nos testes do Jest.
 - **Proteção contra XSS**: textos digitados entram na página só com `textContent` (nunca `innerHTML`) e o cabeçalho Content-Security-Policy só permite scripts do próprio servidor.
-- **Data de hoje como parâmetro**: a regra de "vencida / vence em breve" recebe a data de hoje, então os testes simulam qualquer dia, inclusive os limites (0, 7 e 8 dias).
-- **IA local (Ollama)**: os dados financeiros não saem do computador e não há custo por uso. O modelo de 4B parâmetros roda no processador de um notebook comum.
-- **A IA extrai, o código calcula**: o modelo só separa o que foi dito ("ontem", "dia 15", "340"); datas, centavos e validação são feitos em JavaScript, que não erra conta. Um valor que a IA inventar fora das opções válidas é descartado e vira aviso.
-- **Resposta em formato fixo (JSON Schema)**: o Ollama obriga o modelo a responder exatamente no formato pedido, com categorias e formas de pagamento limitadas às opções do sistema. Temperatura 0 deixa a resposta previsível.
-- **Humano no circuito**: a IA só preenche o formulário; quem confere e salva é a pessoa.
-- **Provedor de IA como interface**: o serviço depende de `gerarJSON` e `estaDisponivel`, não do Ollama. Os testes usam um provedor falso, rápidos e sem IA instalada; trocar de provedor mexe num arquivo só.
-- **Conferência contra alucinação**: no "Explicar o mês", o texto da IA só é aceito se cada número citado estiver entre os valores calculados e se não trocar lucro por prejuízo. Caso contrário, entra um texto padrão, sempre correto.
-- **Avaliação com casos fixos**: um conjunto de frases com resposta esperada mede a IA com números (acerto por campo e tempo), em vez de "parece bom". Foi assim que o modelo de 4B foi escolhido no lugar do de 1,7B, mais rápido mas que inventava dados.
-- **Agente com laço próprio em JSON Schema**: o "tool calling" nativo do Ollama fez o qwen3:4b pensar em voz alta mesmo com `think: false` (quase 5 minutos numa pergunta). Com cada passo em formato fixo (`usar_ferramenta` ou `responder`), a mesma pergunta leva cerca de 50 segundos. O conceito é o mesmo: a IA decide, o código executa.
-- **Ferramentas só de leitura**: o agente não tem como salvar, pagar ou apagar nada; o pior que uma resposta errada pode fazer é ser recusada.
+- **Dados reais fora do repositório**: o banco local fica no `.gitignore`; exemplos e prints usam dados fictícios.
+
+### Tela
+
+- **Sem framework**: são poucas telas e o Express já entrega os arquivos; sem etapa de build e sem segundo deploy. O CSS é escrito primeiro para o celular.
+- **Reais para centavos pelo texto**: "340,50" é separado na vírgula e vira 34050, sem multiplicar por 100 (em ponto flutuante, 0,29 × 100 dá 28,999...). As funções de formato rodam no navegador e nos testes do Jest.
+
+### IA
+
+- **IA local (Ollama)**: os dados financeiros não saem do computador e não há custo por uso. A troca é a velocidade: 20 a 60 segundos por resposta no processador.
+- **Provedor de IA como interface**: o serviço depende de `gerarJSON` e `estaDisponivel`, não do Ollama; trocar de provedor mexe num arquivo só.
+- **Conferência contra alucinação**: no "Explicar o mês", o texto só é aceito se cada valor e porcentagem citados estiverem entre os calculados, se não trocar lucro por prejuízo e se não chamar de parcial um mês completo (ou o contrário).
+- **Agente com laço próprio em JSON Schema**: o "tool calling" nativo do Ollama fez o qwen3:4b pensar em voz alta mesmo com `think: false` (quase 5 minutos numa pergunta). Com cada passo em formato fixo (`usar_ferramenta` ou `responder`), a pergunta leva cerca de 45 segundos. O conceito é o mesmo: a IA decide, o código executa.
 - **Filtros que a pergunta não pediu são descartados**: nos testes com o modelo real, a IA inventou um filtro de lugar ("bar do dono"), a busca voltou vazia e a resposta dizia "você não gastou com bebidas", com números verdadeiros para o filtro errado. Agora o código só mantém a categoria ou o lugar se a pergunta falar dele.
 - **Totais já somados nas ferramentas**: para "onde comprei mais?", a ferramenta devolve o total por lugar e por categoria; a IA compara, mas não soma.
-- **Registros (observabilidade)**: cada pergunta guarda as ferramentas, os parâmetros, o tempo de cada passo e se a resposta foi aprovada, para entender e corrigir o que o agente faz.
-- **Avaliação do agente**: 10 de 11 perguntas certas e ferramenta certa em 11 de 11 (qwen3:4b, cerca de 45 s por pergunta). Limitação conhecida: ao listar contas, às vezes a IA cita a conta e o vencimento, mas não o valor.
-- **Sistema funciona sem IA**: se o Ollama estiver desligado, a API responde 503 com uma mensagem clara e a tela esconde o campo.
+- **O obrigatório fica no código, não no prompt**: quando o mês ainda está em andamento, o código garante que a resposta diga que os números são parciais, mesmo que a IA esqueça.
+- **Registros (observabilidade)**: cada pergunta ao agente guarda as ferramentas, os parâmetros, o tempo de cada passo e se a resposta foi aprovada, para entender e corrigir o que ele faz.
+
+## Limitações conhecidas
+
+- **Velocidade da IA**: de 20 a 60 segundos por resposta, porque o modelo roda no processador. Uma placa de vídeo ou um modelo na nuvem deixariam bem mais rápido, ao custo de privacidade ou dinheiro.
+- **A IA depende do computador ligado**: o Ollama roda no notebook. O resto do sistema funciona sem ela.
+- **Agente ao listar contas**: às vezes cita a conta e o vencimento, mas não o valor.
+- **Um único acesso**: uma senha para o comércio, sem usuários separados (suficiente para um negócio familiar).
