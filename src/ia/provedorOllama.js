@@ -2,6 +2,7 @@
 //
 // Todo "provedor de IA" do sistema segue o mesmo formato (uma interface):
 //   gerarJSON({ sistema, mensagem, esquema }) -> { dados, metricas }
+//     (ou com "mensagens" no lugar de "mensagem": a conversa inteira, usada pelo agente)
 //   estaDisponivel() -> true/false
 // Assim, trocar o Ollama por outro serviço mexeria só neste arquivo,
 // e os testes usam um provedor FALSO com o mesmo formato (sem precisar de IA de verdade).
@@ -24,7 +25,7 @@ function criarProvedorOllama({ url = URL_PADRAO, modelo, tempoLimiteMs = 120000 
 
   // Pede uma resposta em JSON no formato do "esquema" (JSON Schema).
   // O Ollama usa o esquema para OBRIGAR o modelo a responder exatamente nesse formato.
-  async function gerarJSON({ sistema, mensagem, esquema }) {
+  async function gerarJSON({ sistema, mensagem, mensagens = [{ role: 'user', content: mensagem }], esquema }) {
     let resposta;
     try {
       resposta = await chamar('/api/chat', {
@@ -37,10 +38,7 @@ function criarProvedorOllama({ url = URL_PADRAO, modelo, tempoLimiteMs = 120000 
           format: esquema,
           think: false, // modelos que "pensam em voz alta" ficariam bem mais lentos; aqui não precisa
           options: { temperature: 0 }, // 0 = respostas mais previsíveis (sem "criatividade")
-          messages: [
-            { role: 'system', content: sistema },
-            { role: 'user', content: mensagem },
-          ],
+          messages: [{ role: 'system', content: sistema }, ...mensagens],
         }),
       }, tempoLimiteMs);
     } catch (erro) {

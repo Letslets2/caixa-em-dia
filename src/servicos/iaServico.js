@@ -6,12 +6,19 @@ const { hoje, mesAtual } = require('../utils/datas');
 const { ESQUEMA_LANCAMENTO, montarPromptLancamento, normalizarLancamento } = require('../ia/lancamento');
 const { ESQUEMA_RESUMO, PROMPT_RESUMO, temDados, montarFatos, conferirTexto, textoPadrao } = require('../ia/resumoMes');
 const { somarMeses } = require('../../public/js/formatos');
+const { executarAgente } = require('../ia/agente');
+const { criarFerramentas } = require('../ia/ferramentas');
 
 const TAMANHO_MAXIMO_FRASE = 500;
 const LIMITE_SUGESTOES = 30;
+const TAMANHO_MAXIMO_PERGUNTA = 300;
 
 // provedor: o provedor de IA (Ollama de verdade, ou um falso nos testes). Pode não existir.
-function criarIAServico({ provedor, despesasRepositorio, faturasRepositorio, resumoServico }) {
+function criarIAServico({
+  provedor, despesasRepositorio, faturasRepositorio, resumoServico, contasAPagarServico, registrosRepositorio,
+}) {
+  const ferramentas = criarFerramentas({ resumoServico, contasAPagarServico, despesasRepositorio });
+
   function exigirProvedor() {
     if (!provedor) throw new ErroDaIA('A IA não está configurada neste servidor.');
   }
@@ -83,7 +90,55 @@ function criarIAServico({ provedor, despesasRepositorio, faturasRepositorio, res
     return { mes: resumo.mes, texto: dados.texto.trim(), fonte: 'ia', metricas };
   }
 
-  return { status, interpretarLancamento, explicarMes };
+  // Agente: responde perguntas livres usando as ferramentas (só de leitura).
+  // TODA pergunta fica registrada (ferramentas usadas, tempo, aprovada ou não), inclusive as que deram erro.
+  async function perguntar(pergunta) {
+    if (typeof pergunta !== 'string' || !pergunta.trim()) {
+      throw new ErroDeValidacao(['pergunta é obrigatória']);
+    }
+    if (pergunta.length > TAMANHO_MAXIMO_PERGUNTA) {
+      throw new ErroDeValidacao([`pergunta deve ter no máximo ${TAMANHO_MAXIMO_PERGUNTA} caracteres`]);
+    }
+    exigirProvedor();
+
+    const inicio = Date.now();
+    let resultado;
+    try {
+      resultado = await executarAgente({ provedor, ferramentas, pergunta: pergunta.trim(), dataHoje: hoje() });
+    } catch (erro) {
+      await registrosRepositorio.inserir({
+        pergunta: pergunta.trim(), passos: [], situacao: 'erro', motivo: erro.message,
+        modelo: provedor.modelo, duracao_ms: Date.now() - inicio, tokens: 0,
+      });
+      throw erro;
+    }
+
+    const { resposta, situacao, motivo, passos, metricas } = resultado;
+    await registrosRepositorio.inserir({
+      pergunta: pergunta.trim(), passos, resposta, situacao, motivo,
+      modelo: metricas.modelo, duracao_ms: metricas.duracao_ms, tokens: metricas.tokens_gerados,
+    });
+    if (process.env.NODE_ENV !== 'test') {
+      const usadas = passos.map((p) => p.ferramenta).join(', ') || 'nenhuma';
+      console.info(`[ia] agente: ${situacao}${motivo ? ` (${motivo})` : ''}, ferramentas: ${usadas}, ${metricas.duracao_ms} ms`);
+    }
+
+    return {
+      resposta,
+      aprovada: situacao === 'aprovada',
+      situacao,
+      ferramentas_usadas: passos.map((p) => p.ferramenta),
+      metricas,
+    };
+  }
+
+  async function registros(limite) {
+    const numero = limite === undefined ? 20 : Number(limite);
+    if (!Number.isInteger(numero) || numero < 1) throw new ErroDeValidacao(['limite deve ser um número inteiro positivo']);
+    return registrosRepositorio.listarRecentes(numero);
+  }
+
+  return { status, interpretarLancamento, explicarMes, perguntar, registros };
 }
 
 module.exports = { criarIAServico };

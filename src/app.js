@@ -25,6 +25,7 @@ const { criarRotasLogin } = require('./rotas/login');
 const { criarExigirLogin } = require('./middlewares/exigirLogin');
 const { criarIAServico } = require('./servicos/iaServico');
 const { criarRotasIA } = require('./rotas/ia');
+const { criarRegistrosIARepositorio } = require('./repositorios/registrosIARepositorio');
 const { ErroDaAplicacao } = require('./erros');
 
 // autenticacao: { senhaHash, segredo }, vindos do .env (no server.js) ou dos testes.
@@ -81,8 +82,16 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
 
   app.use('/resumo', criarRotasResumo(resumoServico));
   app.use('/faturas', criarRotasFaturas(criarFaturasServico(faturasRepositorio)));
-  app.use('/contas-a-pagar', criarRotasContasAPagar(criarContasAPagarServico(criarContasAPagarRepositorio(db))));
-  app.use('/ia', criarRotasIA(criarIAServico({ provedor: ia, despesasRepositorio, faturasRepositorio, resumoServico })));
+  const contasAPagarServico = criarContasAPagarServico(criarContasAPagarRepositorio(db));
+  app.use('/contas-a-pagar', criarRotasContasAPagar(contasAPagarServico));
+  app.use('/ia', criarRotasIA(criarIAServico({
+    provedor: ia,
+    despesasRepositorio,
+    faturasRepositorio,
+    resumoServico,
+    contasAPagarServico,
+    registrosRepositorio: criarRegistrosIARepositorio(db),
+  })));
 
   // Qualquer rota que não foi definida acima cai aqui: 404 (não encontrado).
   app.use((req, res) => {

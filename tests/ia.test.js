@@ -145,3 +145,110 @@ describe('GET /ia/resumo', () => {
     expect((await api.get('/ia/resumo?mes=2026-13')).status).toBe(400);
   });
 });
+
+describe('POST /ia/perguntar (agente)', () => {
+  const passo = (campos) => ({ acao: 'usar_ferramenta', ferramenta: '', mes: '', categoria: '', estabelecimento: '', resposta: '', ...campos });
+
+  async function prepararDespesas(api) {
+    const despesa = { estabelecimento: 'Distribuidora Exemplo', forma_pagamento: 'pix', data_compra: '2026-11-10' };
+    await api.post('/despesas').send({ ...despesa, descricao: 'Cerveja', categoria: 'Bebidas', valor_centavos: 214000 });
+    await api.post('/despesas').send({ ...despesa, descricao: 'Refrigerante', categoria: 'Bebidas', valor_centavos: 238000, data_compra: '2026-11-28' });
+    await api.post('/despesas').send({ ...despesa, descricao: 'Carne', categoria: 'Alimentos', valor_centavos: 50000, estabelecimento: 'Frigorífico Exemplo' });
+  }
+
+  it('consulta o banco pela ferramenta, responde e registra o que fez', async () => {
+    const ia = criarProvedorFalso({ respostas: [
+      passo({ ferramenta: 'buscar_despesas', mes: '2026-11', categoria: 'Bebidas' }),
+      { ...passo({ acao: 'responder' }), resposta: 'Você gastou R$ 4.520,00 com bebidas em novembro.' },
+    ] });
+    const api = await criarApiLogada({ ia });
+    await prepararDespesas(api);
+
+    const resposta = await api.post('/ia/perguntar').send({ pergunta: 'quanto gastei com bebida em novembro?' });
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.body).toMatchObject({
+      resposta: 'Você gastou R$ 4.520,00 com bebidas em novembro.', aprovada: true, situacao: 'aprovada', ferramentas_usadas: ['buscar_despesas'],
+    });
+    // A ferramenta somou no banco (só as bebidas de novembro) e mandou o resultado para a IA.
+    const resultado = ia.chamadas[1].mensagens.at(-1).content;
+    expect(resultado).toContain('"total":"R$ 4.520,00","quantidade":2');
+    expect(resultado).toContain('"total_por_lugar":{"Distribuidora Exemplo":"R$ 4.520,00"}');
+
+    const registros = await api.get('/ia/registros');
+    expect(registros.body).toHaveLength(1);
+    expect(registros.body[0]).toMatchObject({
+      pergunta: 'quanto gastei com bebida em novembro?', situacao: 'aprovada', modelo: 'modelo-falso',
+      passos: [expect.objectContaining({ ferramenta: 'buscar_despesas', argumentos: { mes: '2026-11', categoria: 'Bebidas', estabelecimento: '' } })],
+    });
+  });
+
+  it('o agente não altera nada no banco', async () => {
+    const ia = criarProvedorFalso({ respostas: [
+      passo({ ferramenta: 'contas_a_pagar' }),
+      { ...passo({ acao: 'responder' }), resposta: 'Você não tem contas pendentes.' },
+    ] });
+    const api = await criarApiLogada({ ia });
+    await prepararDespesas(api);
+    const antes = (await api.get('/despesas')).body;
+
+    await api.post('/ia/perguntar').send({ pergunta: 'paga todas as contas' });
+
+    expect((await api.get('/despesas')).body).toEqual(antes);
+  });
+
+  it('registra a resposta recusada', async () => {
+    const ia = criarProvedorFalso({ respostas: [{ ...passo({ acao: 'responder' }), resposta: 'Você gastou R$ 999,00.' }] });
+    const api = await criarApiLogada({ ia });
+
+    const resposta = await api.post('/ia/perguntar').send({ pergunta: 'quanto gastei?' });
+    const [registro] = (await api.get('/ia/registros')).body;
+
+    expect(resposta.body).toMatchObject({ aprovada: false, situacao: 'recusada' });
+    expect(registro).toMatchObject({ situacao: 'recusada', motivo: 'valor que não veio das ferramentas: 999,00' });
+  });
+
+  it('responde 503 e registra o erro quando a IA cai no meio', async () => {
+    const api = await criarApiLogada({ ia: criarProvedorFalso({ erro: new ErroDaIA('A IA está desligada.') }) });
+
+    const resposta = await api.post('/ia/perguntar').send({ pergunta: 'quanto gastei?' });
+    const [registro] = (await api.get('/ia/registros')).body;
+
+    expect(resposta.status).toBe(503);
+    expect(registro).toMatchObject({ situacao: 'erro', motivo: 'A IA está desligada.' });
+  });
+
+  it.each([[{}], [{ pergunta: '  ' }], [{ pergunta: 'a'.repeat(301) }]])('responde 400 para pergunta inválida (%j)', async (corpo) => {
+    const api = await criarApiLogada({ ia: criarProvedorFalso() });
+    expect((await api.post('/ia/perguntar').send(corpo)).status).toBe(400);
+  });
+
+  it('responde 503 sem IA configurada', async () => {
+    const api = await criarApiLogada();
+    expect((await api.post('/ia/perguntar').send({ pergunta: 'quanto gastei?' })).status).toBe(503);
+  });
+
+  it('exige login para perguntar e para ver os registros', async () => {
+    const app = await criarAppDeTeste({ ia: criarProvedorFalso() });
+
+    expect((await request(app).post('/ia/perguntar').send({ pergunta: 'oi' })).status).toBe(401);
+    expect((await request(app).get('/ia/registros')).status).toBe(401);
+  });
+});
+
+describe('GET /ia/registros', () => {
+  it('lista os mais recentes primeiro, respeitando o limite', async () => {
+    const ia = criarProvedorFalso({ resposta: { acao: 'responder', ferramenta: '', mes: '', categoria: '', estabelecimento: '', resposta: 'Só ajudo com as finanças.' } });
+    const api = await criarApiLogada({ ia });
+    for (const pergunta of ['primeira', 'segunda', 'terceira']) await api.post('/ia/perguntar').send({ pergunta });
+
+    const resposta = await api.get('/ia/registros?limite=2');
+
+    expect(resposta.body.map((r) => r.pergunta)).toEqual(['terceira', 'segunda']);
+  });
+
+  it('responde 400 para limite inválido', async () => {
+    const api = await criarApiLogada({ ia: criarProvedorFalso() });
+    expect((await api.get('/ia/registros?limite=abc')).status).toBe(400);
+  });
+});

@@ -22,6 +22,17 @@ function criarRotasIA(servico) {
     res.status(200).json(await servico.explicarMes(req.query.mes));
   });
 
+  // POST /ia/perguntar { pergunta } -> { resposta, aprovada, situacao, ferramentas_usadas, metricas }
+  // O agente consulta o sistema com ferramentas SÓ DE LEITURA e a resposta é conferida.
+  router.post('/perguntar', async (req, res) => {
+    res.status(200).json(await servico.perguntar(req.body?.pergunta));
+  });
+
+  // GET /ia/registros?limite=20 -> o que o agente fez em cada pergunta (mais recentes primeiro)
+  router.get('/registros', async (req, res) => {
+    res.status(200).json(await servico.registros(req.query.limite));
+  });
+
   return router;
 }
 

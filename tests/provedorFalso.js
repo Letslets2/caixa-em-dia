@@ -2,7 +2,8 @@
 // Tem o mesmo formato do provedor do Ollama, mas devolve respostas prontas.
 // Assim os testes (e o CI no GitHub) não dependem de um modelo de IA de verdade.
 
-function criarProvedorFalso({ resposta = {}, erro = null, disponivel = true } = {}) {
+// respostas: lista de respostas, uma por chamada, em ordem (para simular os passos do agente).
+function criarProvedorFalso({ resposta = {}, respostas = null, erro = null, disponivel = true } = {}) {
   const chamadas = [];
   return {
     nome: 'falso',
@@ -11,7 +12,10 @@ function criarProvedorFalso({ resposta = {}, erro = null, disponivel = true } = 
     async gerarJSON(pedido) {
       chamadas.push(pedido);
       if (erro) throw erro;
-      return { dados: resposta, metricas: { modelo: 'modelo-falso', duracao_ms: 1, tokens_gerados: 1 } };
+      const dados = respostas ? respostas[chamadas.length - 1] ?? respostas.at(-1) : resposta;
+      // Copia a conversa: o agente continua mexendo na mesma lista depois desta chamada.
+      if (pedido.mensagens) chamadas[chamadas.length - 1] = { ...pedido, mensagens: [...pedido.mensagens] };
+      return { dados, metricas: { modelo: 'modelo-falso', duracao_ms: 1, tokens_gerados: 1 } };
     },
     async estaDisponivel() {
       return disponivel;

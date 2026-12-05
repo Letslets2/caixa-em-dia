@@ -64,6 +64,23 @@ async function criarBanco(url) {
     )
   `);
 
+  // Registros da IA (observabilidade): cada pergunta ao agente, as ferramentas que ele usou,
+  // o tempo e se a resposta foi aprovada. Ficam só no banco local (nunca no repositório).
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS registros_ia (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      criado_em   TEXT    NOT NULL DEFAULT (datetime('now')),
+      pergunta    TEXT    NOT NULL,
+      passos      TEXT    NOT NULL,
+      resposta    TEXT,
+      situacao    TEXT    NOT NULL CHECK (situacao IN ('aprovada', 'recusada', 'limite_de_passos', 'erro')),
+      motivo      TEXT,
+      modelo      TEXT,
+      duracao_ms  INTEGER NOT NULL,
+      tokens      INTEGER NOT NULL
+    )
+  `);
+
   return db;
 }
 

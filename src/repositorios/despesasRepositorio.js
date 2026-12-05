@@ -74,7 +74,25 @@ function criarDespesasRepositorio(db) {
     return resultado.rows;
   }
 
-  return { buscarPorId, inserir, listar, marcarComoPaga, apagar, somarPorCategoriaNoMes };
+  // Despesas de um mês, com filtros opcionais (usada pela ferramenta do agente de IA).
+  // O lugar é procurado por pedaço do nome, sem diferenciar maiúsculas ("atacado" acha "Atacado Exemplo").
+  async function buscarNoMes({ mes, categoria, estabelecimento }) {
+    let sql = 'SELECT * FROM despesas WHERE data_compra LIKE ?';
+    const args = [`${mes}-%`];
+    if (categoria) {
+      sql += ' AND categoria = ?';
+      args.push(categoria);
+    }
+    if (estabelecimento) {
+      sql += ' AND LOWER(estabelecimento) LIKE ?';
+      args.push(`%${estabelecimento.toLowerCase()}%`);
+    }
+    sql += ' ORDER BY data_compra DESC, id DESC';
+    const resultado = await db.execute({ sql, args });
+    return resultado.rows.map(paraObjeto);
+  }
+
+  return { buscarPorId, inserir, listar, marcarComoPaga, apagar, somarPorCategoriaNoMes, buscarNoMes };
 }
 
 module.exports = { criarDespesasRepositorio };

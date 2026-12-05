@@ -101,6 +101,8 @@ npm test
 | GET | `/contas-a-pagar` | Boletos e faturas pendentes, com vencidas e próximas do vencimento em destaque |
 | GET | `/ia/status` | Diz se a IA está ligada e qual modelo usa |
 | GET | `/ia/resumo?mes=AAAA-MM` | Explica o mês em 2 ou 3 frases simples (texto da IA conferido, ou texto padrão) |
+| POST | `/ia/perguntar` | Agente: responde uma pergunta (`{ "pergunta": "quanto gastei com bebida em novembro?" }`) consultando o sistema |
+| GET | `/ia/registros?limite=20` | O que o agente fez em cada pergunta: ferramentas, parâmetros, tempo e situação |
 | POST | `/ia/interpretar` | Transforma uma frase (`{ "texto": "gás 125 no pix" }`) numa proposta de despesa ou fatura, sem salvar |
 
 Exemplo de despesa:
@@ -124,6 +126,8 @@ Exemplo de despesa:
 
 **Explicar o mês:** o sistema calcula os números (lucro, maior gasto, comparação com o mês anterior) e a IA só escreve o texto. Todo valor em reais e toda porcentagem do texto são conferidos com os números calculados; se a IA errar um, ou estiver desligada, a resposta usa um texto montado pelo próprio sistema. O campo `fonte` diz qual foi usado (`ia` ou `padrao`).
 
+**Agente de perguntas:** a IA escolhe, passo a passo, qual ferramenta usar (`resumo_do_mes`, `contas_a_pagar` ou `buscar_despesas`), o sistema executa e devolve o resultado, e a IA escreve a resposta. As ferramentas são só de leitura, têm os parâmetros conferidos e devolvem valores já formatados; a resposta só é aceita se todo valor em R$ tiver vindo de uma ferramenta. No máximo 3 consultas por pergunta. Cada pergunta fica registrada em `registros_ia` (horários em UTC), inclusive as recusadas e as que deram erro.
+
 **Contas a pagar:** cada conta vem com os dias até o vencimento e uma situação: `vencida` (já passou), `vence_em_breve` (de hoje até 7 dias) ou `em_dia`.
 
 ## Planejamento
@@ -137,7 +141,8 @@ Exemplo de despesa:
 - [x] Tela mobile-first
 - [x] Lançamento por texto livre com IA local (Ollama)
 - [x] Resumo do mês explicado pela IA, com avaliação da IA
-- [ ] Agente para perguntas sobre as finanças
+- [x] Agente para perguntas sobre as finanças (API)
+- [ ] Tela de perguntas e avaliação do agente
 
 ## Decisões técnicas
 
@@ -168,4 +173,9 @@ Exemplo de despesa:
 - **Provedor de IA como interface**: o serviço depende de `gerarJSON` e `estaDisponivel`, não do Ollama. Os testes usam um provedor falso, rápidos e sem IA instalada; trocar de provedor mexe num arquivo só.
 - **Conferência contra alucinação**: no "Explicar o mês", o texto da IA só é aceito se cada número citado estiver entre os valores calculados e se não trocar lucro por prejuízo. Caso contrário, entra um texto padrão, sempre correto.
 - **Avaliação com casos fixos**: um conjunto de frases com resposta esperada mede a IA com números (acerto por campo e tempo), em vez de "parece bom". Foi assim que o modelo de 4B foi escolhido no lugar do de 1,7B, mais rápido mas que inventava dados.
+- **Agente com laço próprio em JSON Schema**: o "tool calling" nativo do Ollama fez o qwen3:4b pensar em voz alta mesmo com `think: false` (quase 5 minutos numa pergunta). Com cada passo em formato fixo (`usar_ferramenta` ou `responder`), a mesma pergunta leva cerca de 50 segundos. O conceito é o mesmo: a IA decide, o código executa.
+- **Ferramentas só de leitura**: o agente não tem como salvar, pagar ou apagar nada; o pior que uma resposta errada pode fazer é ser recusada.
+- **Filtros que a pergunta não pediu são descartados**: nos testes com o modelo real, a IA inventou um filtro de lugar ("bar do dono"), a busca voltou vazia e a resposta dizia "você não gastou com bebidas", com números verdadeiros para o filtro errado. Agora o código só mantém a categoria ou o lugar se a pergunta falar dele.
+- **Totais já somados nas ferramentas**: para "onde comprei mais?", a ferramenta devolve o total por lugar e por categoria; a IA compara, mas não soma.
+- **Registros (observabilidade)**: cada pergunta guarda as ferramentas, os parâmetros, o tempo de cada passo e se a resposta foi aprovada, para entender e corrigir o que o agente faz.
 - **Sistema funciona sem IA**: se o Ollama estiver desligado, a API responde 503 com uma mensagem clara e a tela esconde o campo.
