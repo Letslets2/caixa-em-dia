@@ -220,6 +220,15 @@ Exemplo de despesa:
 - **O obrigatório fica no código, não no prompt**: quando o mês ainda está em andamento, o código garante que a resposta diga que os números são parciais, mesmo que a IA esqueça.
 - **Registros (observabilidade)**: cada pergunta ao agente guarda as ferramentas, os parâmetros, o tempo de cada passo e se a resposta foi aprovada, para entender e corrigir o que ele faz.
 
+## Como usei IA no desenvolvimento
+
+Desenvolvi o projeto com a ajuda de um assistente de programação com IA (Claude Code), como num trabalho em dupla:
+
+- Cada etapa começava com o plano explicado, e só seguia depois da minha aprovação.
+- Revisei, testei e aprovei cada commit. Nada foi enviado sem passar pelos testes automáticos e pelo meu ok.
+- As regras do negócio vieram das conversas com meus pais e da minha experiência no atendimento do comércio: as categorias de despesa, as formas de pagamento, o caixa do dia e o tratamento das faturas dos cartões.
+- Ao fim de cada etapa, fiz um resumo de estudo para entender e conseguir explicar as decisões técnicas.
+
 ## Limitações conhecidas
 
 - **Velocidade da IA**: de 20 a 60 segundos por resposta, porque o modelo roda no processador. Uma placa de vídeo ou um modelo na nuvem deixariam bem mais rápido, ao custo de privacidade ou dinheiro.
