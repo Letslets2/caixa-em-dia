@@ -409,6 +409,11 @@ textarea:focus { outline: none; border-color: var(--madeira); box-shadow: 0 0 0 
 .ia-situacao.ia-aviso { color: #8a5a00; font-weight: 600; }
 @keyframes girar { to { transform: rotate(360deg); } }
 
+.cartao-explicacao { margin-top: 14px; }
+.cartao-explicacao .botao-ia { margin-top: 0; }
+.explicacao-texto { margin: 14px 0 0; font-size: 1.05rem; line-height: 1.55; }
+.explicacao-fonte { margin: 8px 0 0; font-size: 0.85rem; color: var(--texto-suave); }
+
 /* ---------- Contas a pagar ---------- */
 
 .painel-total {

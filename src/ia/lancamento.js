@@ -67,6 +67,15 @@ function textoOuNulo(valor) {
   return limpo && limpo.length <= TAMANHO_MAXIMO_TEXTO ? limpo : null;
 }
 
+// "no cartão" não diz QUAL cartão: a IA às vezes copia a palavra genérica como se fosse o nome.
+// (Erro encontrado pela avaliação com o modelo real: npm run avaliar-ia.)
+const CARTOES_GENERICOS = ['cartão', 'cartao', 'cartão de crédito', 'cartao de credito', 'crédito', 'credito', 'débito', 'debito'];
+
+function nomeDoCartao(valor) {
+  const nome = textoOuNulo(valor);
+  return nome && !CARTOES_GENERICOS.includes(nome.toLowerCase()) ? nome : null;
+}
+
 // Confere e completa a resposta da IA. Função PURA (não chama a IA nem o banco): fácil de testar.
 // Devolve { proposta, avisos }: os avisos dizem o que a pessoa precisa conferir ou completar.
 function normalizarLancamento(dados, dataHoje) {
@@ -87,7 +96,7 @@ function normalizarLancamento(dados, dataHoje) {
   }
 
   if (tipo === 'fatura') {
-    const cartao = textoOuNulo(dados?.cartao);
+    const cartao = nomeDoCartao(dados?.cartao);
     if (!cartao) avisos.push('Diga qual cartão');
     if (!vencimento) avisos.push('Escolha o vencimento');
     return { proposta: { tipo, cartao, valor_centavos, vencimento }, avisos };
@@ -116,7 +125,7 @@ function normalizarLancamento(dados, dataHoje) {
   if (!estabelecimento) avisos.push('Diga onde comprou');
   if (!forma_pagamento) avisos.push('Escolha como pagou');
 
-  const cartao = forma_pagamento === 'cartao' ? textoOuNulo(dados?.cartao) : null;
+  const cartao = forma_pagamento === 'cartao' ? nomeDoCartao(dados?.cartao) : null;
   if (forma_pagamento === 'cartao' && !cartao) avisos.push('Diga qual cartão');
   if (forma_pagamento === 'boleto' && !vencimento) avisos.push('Escolha o vencimento do boleto');
 

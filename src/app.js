@@ -77,10 +77,12 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
 
   app.use('/despesas', criarRotasDespesas(criarDespesasServico(despesasRepositorio)));
   app.use('/fechamentos', criarRotasFechamentos(criarFechamentosServico(fechamentosRepositorio)));
-  app.use('/resumo', criarRotasResumo(criarResumoServico({ despesasRepositorio, fechamentosRepositorio })));
+  const resumoServico = criarResumoServico({ despesasRepositorio, fechamentosRepositorio });
+
+  app.use('/resumo', criarRotasResumo(resumoServico));
   app.use('/faturas', criarRotasFaturas(criarFaturasServico(faturasRepositorio)));
   app.use('/contas-a-pagar', criarRotasContasAPagar(criarContasAPagarServico(criarContasAPagarRepositorio(db))));
-  app.use('/ia', criarRotasIA(criarIAServico({ provedor: ia, despesasRepositorio, faturasRepositorio })));
+  app.use('/ia', criarRotasIA(criarIAServico({ provedor: ia, despesasRepositorio, faturasRepositorio, resumoServico })));
 
   // Qualquer rota que não foi definida acima cai aqui: 404 (não encontrado).
   app.use((req, res) => {

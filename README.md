@@ -64,6 +64,13 @@ ollama pull qwen3:4b
 
 Para usar outro modelo ou outro endereço, defina `OLLAMA_MODELO` e `OLLAMA_URL` no `.env`.
 
+**Avaliação da IA** (precisa do Ollama ligado; não roda no CI): 15 frases com a resposta esperada, mostrando o acerto por campo, o tempo e os erros. Passe outro modelo para comparar.
+
+```bash
+npm run avaliar-ia
+npm run avaliar-ia -- qwen3:1.7b
+```
+
 ## Acesso
 
 O comércio tem uma senha de acesso. `POST /login` com `{ "senha": "..." }` devolve um token válido por 30 dias, que deve ir em todas as outras requisições no cabeçalho `Authorization: Bearer <token>`. Só `/health` e `/login` são abertas. Depois de 5 senhas erradas em 15 minutos, o login fica bloqueado temporariamente.
@@ -93,6 +100,7 @@ npm test
 | DELETE | `/faturas/:id` | Apaga uma fatura |
 | GET | `/contas-a-pagar` | Boletos e faturas pendentes, com vencidas e próximas do vencimento em destaque |
 | GET | `/ia/status` | Diz se a IA está ligada e qual modelo usa |
+| GET | `/ia/resumo?mes=AAAA-MM` | Explica o mês em 2 ou 3 frases simples (texto da IA conferido, ou texto padrão) |
 | POST | `/ia/interpretar` | Transforma uma frase (`{ "texto": "gás 125 no pix" }`) numa proposta de despesa ou fatura, sem salvar |
 
 Exemplo de despesa:
@@ -114,6 +122,8 @@ Exemplo de despesa:
 
 **Preencher com IA:** a resposta traz a `proposta` (os campos do formulário), `avisos` (o que faltou, ex.: "Escolha a categoria") e `metricas` (modelo, tempo e tokens). Nada é salvo: a pessoa confere na tela e toca em Salvar.
 
+**Explicar o mês:** o sistema calcula os números (lucro, maior gasto, comparação com o mês anterior) e a IA só escreve o texto. Todo valor em reais e toda porcentagem do texto são conferidos com os números calculados; se a IA errar um, ou estiver desligada, a resposta usa um texto montado pelo próprio sistema. O campo `fonte` diz qual foi usado (`ia` ou `padrao`).
+
 **Contas a pagar:** cada conta vem com os dias até o vencimento e uma situação: `vencida` (já passou), `vence_em_breve` (de hoje até 7 dias) ou `em_dia`.
 
 ## Planejamento
@@ -126,7 +136,7 @@ Exemplo de despesa:
 - [x] Senha de acesso e testes automáticos no GitHub (CI)
 - [x] Tela mobile-first
 - [x] Lançamento por texto livre com IA local (Ollama)
-- [ ] Resumo do mês explicado pela IA
+- [x] Resumo do mês explicado pela IA, com avaliação da IA
 - [ ] Agente para perguntas sobre as finanças
 
 ## Decisões técnicas
@@ -156,4 +166,6 @@ Exemplo de despesa:
 - **Resposta em formato fixo (JSON Schema)**: o Ollama obriga o modelo a responder exatamente no formato pedido, com categorias e formas de pagamento limitadas às opções do sistema. Temperatura 0 deixa a resposta previsível.
 - **Humano no circuito**: a IA só preenche o formulário; quem confere e salva é a pessoa.
 - **Provedor de IA como interface**: o serviço depende de `gerarJSON` e `estaDisponivel`, não do Ollama. Os testes usam um provedor falso, rápidos e sem IA instalada; trocar de provedor mexe num arquivo só.
+- **Conferência contra alucinação**: no "Explicar o mês", o texto da IA só é aceito se cada número citado estiver entre os valores calculados e se não trocar lucro por prejuízo. Caso contrário, entra um texto padrão, sempre correto.
+- **Avaliação com casos fixos**: um conjunto de frases com resposta esperada mede a IA com números (acerto por campo e tempo), em vez de "parece bom". Foi assim que o modelo de 4B foi escolhido no lugar do de 1,7B, mais rápido mas que inventava dados.
 - **Sistema funciona sem IA**: se o Ollama estiver desligado, a API responde 503 com uma mensagem clara e a tela esconde o campo.

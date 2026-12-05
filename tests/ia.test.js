@@ -78,3 +78,70 @@ describe('GET /ia/status', () => {
     expect(resposta.body).toEqual({ disponivel, modelo: 'modelo-falso' });
   });
 });
+
+describe('GET /ia/resumo', () => {
+  // Mês com R$ 1.000,00 de entrada e R$ 400,00 de saída (Alimentos): lucro de R$ 600,00.
+  async function prepararMes(api) {
+    await api.put('/fechamentos/2026-11-10').send({ cartao_centavos: 60000, pix_centavos: 30000, dinheiro_centavos: 10000 });
+    await api.post('/despesas').send({
+      descricao: 'Carne', categoria: 'Alimentos', estabelecimento: 'Frigorífico Exemplo',
+      valor_centavos: 40000, forma_pagamento: 'pix', data_compra: '2026-11-05',
+    });
+  }
+
+  it('devolve o texto da IA quando todos os valores conferem', async () => {
+    const texto = 'Em novembro entrou R$ 1.000,00 e saiu R$ 400,00, sobrando um lucro de R$ 600,00.';
+    const ia = criarProvedorFalso({ resposta: { texto } });
+    const api = await criarApiLogada({ ia });
+    await prepararMes(api);
+
+    const resposta = await api.get('/ia/resumo?mes=2026-11');
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.body).toMatchObject({ mes: '2026-11', texto, fonte: 'ia' });
+    // A IA recebe os números JÁ calculados e formatados pelo sistema.
+    expect(JSON.parse(ia.chamadas[0].mensagem)).toMatchObject({ entrou: 'R$ 1.000,00', saiu: 'R$ 400,00', valor_do_resultado: 'R$ 600,00' });
+  });
+
+  it('descarta o texto da IA se ela inventar um valor, e usa o texto padrão', async () => {
+    const ia = criarProvedorFalso({ resposta: { texto: 'Em novembro o lucro foi de R$ 650,00.' } });
+    const api = await criarApiLogada({ ia });
+    await prepararMes(api);
+
+    const resposta = await api.get('/ia/resumo?mes=2026-11');
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.body).toMatchObject({ fonte: 'padrao', motivo: 'texto_recusado' });
+    expect(resposta.body.texto).toContain('lucro de R$ 600,00');
+    expect(resposta.body.texto).not.toContain('650');
+  });
+
+  it('usa o texto padrão (e não erro) quando a IA está desligada ou não configurada', async () => {
+    for (const ia of [criarProvedorFalso({ erro: new ErroDaIA('A IA está desligada.') }), null]) {
+      const api = await criarApiLogada({ ia });
+      await prepararMes(api);
+
+      const resposta = await api.get('/ia/resumo?mes=2026-11');
+
+      expect(resposta.status).toBe(200);
+      expect(resposta.body).toMatchObject({ fonte: 'padrao', motivo: 'ia_indisponivel' });
+      expect(resposta.body.texto).toMatch(/^Em novembro de 2026 entrou R\$ 1\.000,00 e saiu R\$ 400,00: lucro de R\$ 600,00\./);
+    }
+  });
+
+  it('não chama a IA para um mês sem lançamentos', async () => {
+    const ia = criarProvedorFalso({ resposta: { texto: 'qualquer coisa' } });
+    const api = await criarApiLogada({ ia });
+
+    const resposta = await api.get('/ia/resumo?mes=2026-11');
+
+    expect(resposta.body).toMatchObject({ texto: 'Ainda não há lançamentos em novembro de 2026.', fonte: 'padrao' });
+    expect(ia.chamadas).toHaveLength(0);
+  });
+
+  it('responde 400 para um mês inválido', async () => {
+    const api = await criarApiLogada({ ia: criarProvedorFalso() });
+
+    expect((await api.get('/ia/resumo?mes=2026-13')).status).toBe(400);
+  });
+});

@@ -280,6 +280,7 @@
     $('mes-atual').textContent = mesParaBr(mesDoResumo);
     $('mes-seguinte').disabled = mesDoResumo >= mesDeHoje; // não deixa ir para meses futuros
     $('erro-resumo').hidden = true;
+    limparExplicacao();
 
     try {
       const { corpo } = await Api.chamar('GET', `/resumo?mes=${mesDoResumo}`);
@@ -327,6 +328,45 @@
       return item;
     }));
   }
+
+  // "Explicar o mês": os números vêm do sistema; a IA só escreve o texto, que o servidor confere.
+  const FONTES = {
+    ia: 'Escrito pela IA e conferido com os números do sistema.',
+    texto_recusado: 'Texto automático: a IA errou um número, então ele foi descartado.',
+    ia_indisponivel: 'Texto automático (IA desligada).',
+    mes_sem_lancamentos: '',
+  };
+
+  function limparExplicacao() {
+    $('explicacao-texto').hidden = true;
+    $('explicacao-fonte').hidden = true;
+    $('explicar-situacao').textContent = '';
+    $('explicar-situacao').className = 'ia-situacao';
+  }
+
+  $('botao-explicar').addEventListener('click', async () => {
+    const mes = mesDoResumo;
+    limparExplicacao();
+    $('botao-explicar').disabled = true;
+    $('explicar-situacao').textContent = 'Escrevendo… leva uns 30 segundos.';
+    $('explicar-situacao').className = 'ia-situacao ia-pensando';
+    try {
+      const { corpo } = await Api.chamar('GET', `/ia/resumo?mes=${mes}`);
+      if (mes !== mesDoResumo) return; // a pessoa trocou de mês enquanto esperava
+      limparExplicacao();
+      // Espaço que não quebra entre "R$" e o número: o valor nunca fica partido em duas linhas.
+      $('explicacao-texto').textContent = corpo.texto.replaceAll('R$ ', 'R$\u00a0');
+      $('explicacao-texto').hidden = false;
+      const fonte = corpo.fonte === 'ia' ? FONTES.ia : FONTES[corpo.motivo] ?? '';
+      $('explicacao-fonte').textContent = fonte;
+      $('explicacao-fonte').hidden = !fonte;
+    } catch (erro) {
+      $('explicar-situacao').textContent = erro.message;
+      $('explicar-situacao').className = 'ia-situacao ia-aviso';
+    } finally {
+      $('botao-explicar').disabled = false;
+    }
+  });
 
   $('mes-anterior').addEventListener('click', () => {
     mesDoResumo = somarMeses(mesDoResumo, -1);

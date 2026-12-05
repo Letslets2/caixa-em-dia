@@ -16,6 +16,12 @@ function criarRotasIA(servico) {
     res.status(200).json(await servico.interpretarLancamento(req.body?.texto));
   });
 
+  // GET /ia/resumo?mes=AAAA-MM -> { mes, texto, fonte: 'ia' | 'padrao', motivo?, metricas? }
+  // Os números são calculados pelo sistema; a IA só escreve o texto, que é conferido.
+  router.get('/resumo', async (req, res) => {
+    res.status(200).json(await servico.explicarMes(req.query.mes));
+  });
+
   return router;
 }
 

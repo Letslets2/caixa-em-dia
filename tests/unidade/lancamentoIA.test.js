@@ -57,6 +57,13 @@ describe('normalizarLancamento', () => {
     expect(avisos).toContain('Escolha o vencimento do boleto');
   });
 
+  it.each(['cartão', 'Cartão de crédito', ' credito '])('não aceita "%s" como nome do cartão (não diz qual é)', (generico) => {
+    const { proposta, avisos } = normalizarLancamento(resposta({ forma_pagamento: 'cartao', cartao: generico }), HOJE);
+
+    expect(proposta.cartao).toBeNull();
+    expect(avisos).toContain('Diga qual cartão');
+  });
+
   it('monta a proposta de uma fatura', () => {
     const { proposta, avisos } = normalizarLancamento(resposta({
       tipo: 'fatura', cartao: 'Cartão Exemplo', valor: '1.250,00', vencimento_data: '2026-12-10',

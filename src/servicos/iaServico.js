@@ -2,14 +2,16 @@
 // A IA só SUGERE: nada aqui salva no banco. Quem salva é a pessoa, depois de conferir na tela.
 
 const { ErroDeValidacao, ErroDaIA } = require('../erros');
-const { hoje } = require('../utils/datas');
+const { hoje, mesAtual } = require('../utils/datas');
 const { ESQUEMA_LANCAMENTO, montarPromptLancamento, normalizarLancamento } = require('../ia/lancamento');
+const { ESQUEMA_RESUMO, PROMPT_RESUMO, temDados, montarFatos, conferirTexto, textoPadrao } = require('../ia/resumoMes');
+const { somarMeses } = require('../../public/js/formatos');
 
 const TAMANHO_MAXIMO_FRASE = 500;
 const LIMITE_SUGESTOES = 30;
 
 // provedor: o provedor de IA (Ollama de verdade, ou um falso nos testes). Pode não existir.
-function criarIAServico({ provedor, despesasRepositorio, faturasRepositorio }) {
+function criarIAServico({ provedor, despesasRepositorio, faturasRepositorio, resumoServico }) {
   function exigirProvedor() {
     if (!provedor) throw new ErroDaIA('A IA não está configurada neste servidor.');
   }
@@ -51,7 +53,37 @@ function criarIAServico({ provedor, despesasRepositorio, faturasRepositorio }) {
     return { ...normalizarLancamento(dados, dataHoje), metricas };
   }
 
-  return { status, interpretarLancamento };
+  // "Explicar o mês": o código calcula os fatos, a IA escreve e o código confere o texto.
+  // Sempre responde: se a IA estiver desligada ou errar um número, usa o texto padrão.
+  async function explicarMes(mes) {
+    const resumo = await resumoServico.doMes(mes); // valida o mês (400 se inválido)
+    const emAndamento = resumo.mes >= mesAtual();
+    const anterior = emAndamento ? null : await resumoServico.doMes(somarMeses(resumo.mes, -1));
+    const { fatos, permitidos } = montarFatos(resumo, anterior, { emAndamento });
+    const padrao = (motivo) => ({ mes: resumo.mes, texto: textoPadrao(fatos, resumo), fonte: 'padrao', motivo });
+
+    if (!temDados(resumo)) return padrao('mes_sem_lancamentos');
+    if (!provedor) return padrao('ia_indisponivel');
+
+    let resultado;
+    try {
+      resultado = await provedor.gerarJSON({ sistema: PROMPT_RESUMO, mensagem: JSON.stringify(fatos), esquema: ESQUEMA_RESUMO });
+    } catch (erro) {
+      if (erro instanceof ErroDaIA) return padrao('ia_indisponivel');
+      throw erro;
+    }
+
+    const { dados, metricas } = resultado;
+    const problema = conferirTexto(dados?.texto, fatos, permitidos);
+    if (process.env.NODE_ENV !== 'test') {
+      console.info(`[ia] explicar mês: ${metricas.modelo}, ${metricas.duracao_ms} ms, ${problema ? `RECUSADO (${problema})` : 'aprovado'}`);
+    }
+    if (problema) return { ...padrao('texto_recusado'), metricas };
+
+    return { mes: resumo.mes, texto: dados.texto.trim(), fonte: 'ia', metricas };
+  }
+
+  return { status, interpretarLancamento, explicarMes };
 }
 
 module.exports = { criarIAServico };

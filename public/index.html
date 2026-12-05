@@ -195,6 +195,14 @@
         <div class="cartao mini"><span>Saiu</span><strong id="resumo-saidas">R$ 0,00</strong></div>
       </div>
 
+      <!-- Explicação em linguagem simples. Sempre funciona: sem IA, o sistema monta um texto padrão. -->
+      <div class="cartao cartao-ia cartao-explicacao">
+        <button type="button" id="botao-explicar" class="botao-ia">✨ Explicar o mês</button>
+        <p class="ia-situacao" id="explicar-situacao" aria-live="polite"></p>
+        <p class="explicacao-texto" id="explicacao-texto" hidden></p>
+        <p class="explicacao-fonte" id="explicacao-fonte" hidden></p>
+      </div>
+
       <div class="cartao bloco-barras">
         <h3>Para onde foi o dinheiro</h3>
         <ul class="barras" id="barras-saidas"></ul>
