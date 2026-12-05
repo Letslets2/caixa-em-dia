@@ -18,7 +18,7 @@ const ESQUEMA_RESUMO = {
 };
 
 const PROMPT_RESUMO = `Você explica as finanças do mês para o dono de um pequeno bar/restaurante, em português simples.
-Você recebe FATOS já calculados. Escreva de 2 a 3 frases curtas, em texto corrido, sem listas e sem títulos.
+Você recebe FATOS já calculados. Escreva de 2 a 3 frases curtas, em texto corrido, sem listas e sem títulos, falando direto com o dono como "você" (ex.: "Em novembro você teve lucro de ...").
 Regras:
 - Use SOMENTE os fatos recebidos. Escreva os valores EXATAMENTE como vieram (ex.: "R$ 1.234,56").
 - NÃO faça contas, NÃO arredonde e NÃO invente números.

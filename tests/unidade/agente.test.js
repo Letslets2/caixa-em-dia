@@ -98,6 +98,17 @@ describe('executarAgente', () => {
     expect(provedor.chamadas[1].mensagens.at(-1).content).toMatch(/^Erro ao usar buscar_despesas: mes inválido/);
   });
 
+  it('no mês em andamento, garante que a resposta diga que os números são parciais', async () => {
+    const ferramentas = criarFerramentasFalsas();
+    ferramentas.resumo_do_mes = async () => ({ dados: { mes_em_andamento: true, valor_do_resultado: 'R$ 421,50' }, permitidos: new Set(['421,50']) });
+
+    const semAviso = await rodar([passo({ ferramenta: 'resumo_do_mes', mes: '2026-12' }), responder('Você teve lucro de R$ 421,50.')], 'lucro?', ferramentas);
+    const comAviso = await rodar([passo({ ferramenta: 'resumo_do_mes', mes: '2026-12' }), responder('Até agora, você tem lucro de R$ 421,50.')], 'lucro?', ferramentas);
+
+    expect(semAviso.resposta).toBe('Você teve lucro de R$ 421,50. (Números até hoje: o mês ainda não acabou.)');
+    expect(comAviso.resposta).toBe('Até agora, você tem lucro de R$ 421,50.');
+  });
+
   it('não executa de novo uma consulta repetida', async () => {
     const consulta = passo({ ferramenta: 'resumo_do_mes', mes: '2026-12' });
     const { ferramentas, passos } = await rodar([consulta, consulta, responder('Lucro de R$ 6.250,00.')], 'estou tendo lucro?');

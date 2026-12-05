@@ -77,18 +77,17 @@ function criarFerramentas({ resumoServico, contasAPagarServico, despesasReposito
   async function contas_a_pagar() {
     const { total_centavos, vencidas, vencem_em_breve, contas } = await contasAPagarServico.listar();
     const { reais, permitidos } = criarFormatador();
-    const situacoes = { vencida: 'vencida', vence_em_breve: 'vence em até 7 dias', em_dia: 'em dia' };
+    const situacoes = { vencida: 'VENCIDA', vence_em_breve: 'vence em até 7 dias', em_dia: 'em dia' };
     const dados = {
       total_a_pagar: reais(total_centavos),
       quantidade: contas.length,
       vencidas,
       vencem_em_ate_7_dias: vencem_em_breve,
-      contas: contas.slice(0, LIMITE_ITENS).map((conta) => ({
-        conta: conta.descricao, // ex.: "Bebidas (Distribuidora Exemplo)" ou "Fatura Cartão Atacado"
-        valor: reais(conta.valor_centavos),
-        vencimento: dataParaBr(conta.vencimento),
-        situacao: situacoes[conta.situacao],
-      })),
+      // Cada conta vem como uma frase pronta, com valor e vencimento: nos testes com o modelo real,
+      // com campos separados a IA listava as contas sem dizer o valor; frase pronta ela copia inteira.
+      contas: contas.slice(0, LIMITE_ITENS).map((conta) => (
+        `${conta.descricao}: ${reais(conta.valor_centavos)}, vencimento ${dataParaBr(conta.vencimento)} (${situacoes[conta.situacao]})`
+      )),
     };
     return { dados, permitidos };
   }
@@ -98,6 +97,7 @@ function criarFerramentas({ resumoServico, contasAPagarServico, despesasReposito
     const despesas = await despesasRepositorio.buscarNoMes(filtro);
     const { reais, permitidos } = criarFormatador();
     const dados = {
+      mes_em_andamento: filtro.mes >= mesAtual(),
       filtro: {
         mes: mesParaBr(filtro.mes),
         ...(filtro.categoria && { categoria: filtro.categoria }),

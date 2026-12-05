@@ -414,6 +414,28 @@ textarea:focus { outline: none; border-color: var(--madeira); box-shadow: 0 0 0 
 .explicacao-texto { margin: 14px 0 0; font-size: 1.05rem; line-height: 1.55; }
 .explicacao-fonte { margin: 8px 0 0; font-size: 0.85rem; color: var(--texto-suave); }
 
+/* ---------- Perguntar (agente) ---------- */
+
+.sugestoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sugestao {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1.5px solid var(--mostarda-escura);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--madeira);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+}
+.sugestao:disabled { opacity: 0.6; }
+.conversa { display: grid; gap: 12px; margin-top: 14px; }
+.mensagem { padding: 14px 16px; border-radius: 16px; background: #fff; border: 1px solid var(--linha); }
+.mensagem-pergunta { margin: 0 0 8px; font-weight: 800; color: var(--madeira); }
+.mensagem-resposta { margin: 0; font-size: 1.05rem; line-height: 1.55; }
+.mensagem-fonte { margin: 8px 0 0; font-size: 0.85rem; color: var(--texto-suave); }
+.mensagem-fonte.recusada { color: #8a5a00; font-weight: 600; }
+
 /* ---------- Contas a pagar ---------- */
 
 .painel-total {
@@ -577,7 +599,8 @@ textarea:focus { outline: none; border-color: var(--madeira); box-shadow: 0 0 0 
   bottom: 0;
   z-index: 5;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column; /* uma coluna por aba visível (4 ou 5, se a IA estiver ligada) */
+  grid-auto-columns: 1fr;
   height: calc(var(--altura-abas) + env(safe-area-inset-bottom));
   padding: 6px 4px env(safe-area-inset-bottom);
   background: #fff;
@@ -596,6 +619,7 @@ textarea:focus { outline: none; border-color: var(--madeira); box-shadow: 0 0 0 
   font-size: 0.8rem;
   font-weight: 600;
 }
+.abas button[hidden] { display: none; }
 .icone {
   display: grid;
   place-items: center;

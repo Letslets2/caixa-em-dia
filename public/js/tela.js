@@ -354,8 +354,7 @@
       const { corpo } = await Api.chamar('GET', `/ia/resumo?mes=${mes}`);
       if (mes !== mesDoResumo) return; // a pessoa trocou de mês enquanto esperava
       limparExplicacao();
-      // Espaço que não quebra entre "R$" e o número: o valor nunca fica partido em duas linhas.
-      $('explicacao-texto').textContent = corpo.texto.replaceAll('R$ ', 'R$\u00a0');
+      $('explicacao-texto').textContent = juntarReais(corpo.texto);
       $('explicacao-texto').hidden = false;
       const fonte = corpo.fonte === 'ia' ? FONTES.ia : FONTES[corpo.motivo] ?? '';
       $('explicacao-fonte').textContent = fonte;
@@ -367,6 +366,69 @@
       $('botao-explicar').disabled = false;
     }
   });
+
+  // ---------- Perguntar: agente que consulta o sistema ----------
+
+  const NOMES_DAS_FERRAMENTAS = { resumo_do_mes: 'resumo do mês', contas_a_pagar: 'contas a pagar', buscar_despesas: 'despesas' };
+
+  // Espaço que não quebra entre "R$" e o número: o valor nunca fica partido em duas linhas.
+  const juntarReais = (texto) => texto.replaceAll('R$ ', 'R$\u00a0');
+
+  function textoDaFonte(corpo) {
+    if (!corpo.aprovada) return 'Resposta não confirmada pelo sistema.';
+    const segundos = Math.round(corpo.metricas.duracao_ms / 1000);
+    const usadas = [...new Set(corpo.ferramentas_usadas.map((f) => NOMES_DAS_FERRAMENTAS[f] ?? f))];
+    return usadas.length ? `Consultei: ${usadas.join(', ')} · ${segundos} s` : `${segundos} s`;
+  }
+
+  async function perguntar(pergunta) {
+    const ocupados = [$('botao-perguntar'), ...document.querySelectorAll('.sugestao')];
+    ocupados.forEach((botao) => { botao.disabled = true; });
+    $('pergunta-situacao').textContent = 'Consultando… leva cerca de 1 minuto.';
+    $('pergunta-situacao').className = 'ia-situacao ia-pensando';
+
+    // A pergunta já aparece na conversa; a resposta entra no lugar do "…" quando chegar.
+    const mensagem = criar('div', 'mensagem');
+    const resposta = criar('p', 'mensagem-resposta', '…');
+    mensagem.append(criar('p', 'mensagem-pergunta', pergunta), resposta);
+    $('conversa').prepend(mensagem);
+
+    try {
+      const { corpo } = await Api.chamar('POST', '/ia/perguntar', { pergunta });
+      resposta.textContent = juntarReais(corpo.resposta);
+      const fonte = criar('p', `mensagem-fonte${corpo.aprovada ? '' : ' recusada'}`, textoDaFonte(corpo));
+      mensagem.append(fonte);
+      mensagem.scrollIntoView({ block: 'nearest' }); // no celular, a resposta fica abaixo do formulário
+      $('pergunta-texto').value = '';
+      $('pergunta-situacao').textContent = '';
+      $('pergunta-situacao').className = 'ia-situacao';
+    } catch (erro) {
+      resposta.textContent = erro.message;
+      $('pergunta-situacao').textContent = '';
+      $('pergunta-situacao').className = 'ia-situacao';
+    } finally {
+      ocupados.forEach((botao) => { botao.disabled = false; });
+    }
+  }
+
+  $('form-pergunta').addEventListener('submit', (evento) => {
+    evento.preventDefault();
+    const pergunta = $('pergunta-texto').value.trim();
+    if (!pergunta) {
+      $('pergunta-situacao').textContent = 'Escreva uma pergunta ou toque numa sugestão.';
+      $('pergunta-situacao').className = 'ia-situacao ia-aviso';
+      return;
+    }
+    perguntar(pergunta);
+  });
+
+  // Tocar numa sugestão já faz a pergunta.
+  for (const sugestao of document.querySelectorAll('.sugestao')) {
+    sugestao.addEventListener('click', () => {
+      $('pergunta-texto').value = sugestao.textContent;
+      perguntar(sugestao.textContent);
+    });
+  }
 
   $('mes-anterior').addEventListener('click', () => {
     mesDoResumo = somarMeses(mesDoResumo, -1);
@@ -398,8 +460,10 @@
     try {
       const { corpo } = await Api.chamar('GET', '/ia/status');
       $('bloco-ia').hidden = !corpo.disponivel;
+      $('botao-aba-perguntar').hidden = !corpo.disponivel;
     } catch {
       $('bloco-ia').hidden = true;
+      $('botao-aba-perguntar').hidden = true;
     }
   }
 

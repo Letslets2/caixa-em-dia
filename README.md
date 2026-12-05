@@ -71,6 +71,12 @@ npm run avaliar-ia
 npm run avaliar-ia -- qwen3:1.7b
 ```
 
+**Avaliação do agente** (também precisa do Ollama): monta um banco na memória com dados fictícios conhecidos e faz 11 perguntas, conferindo a ferramenta escolhida, os filtros, os valores da resposta e se ela foi aprovada.
+
+```bash
+npm run avaliar-agente
+```
+
 ## Acesso
 
 O comércio tem uma senha de acesso. `POST /login` com `{ "senha": "..." }` devolve um token válido por 30 dias, que deve ir em todas as outras requisições no cabeçalho `Authorization: Bearer <token>`. Só `/health` e `/login` são abertas. Depois de 5 senhas erradas em 15 minutos, o login fica bloqueado temporariamente.
@@ -126,7 +132,7 @@ Exemplo de despesa:
 
 **Explicar o mês:** o sistema calcula os números (lucro, maior gasto, comparação com o mês anterior) e a IA só escreve o texto. Todo valor em reais e toda porcentagem do texto são conferidos com os números calculados; se a IA errar um, ou estiver desligada, a resposta usa um texto montado pelo próprio sistema. O campo `fonte` diz qual foi usado (`ia` ou `padrao`).
 
-**Agente de perguntas:** a IA escolhe, passo a passo, qual ferramenta usar (`resumo_do_mes`, `contas_a_pagar` ou `buscar_despesas`), o sistema executa e devolve o resultado, e a IA escreve a resposta. As ferramentas são só de leitura, têm os parâmetros conferidos e devolvem valores já formatados; a resposta só é aceita se todo valor em R$ tiver vindo de uma ferramenta. No máximo 3 consultas por pergunta. Cada pergunta fica registrada em `registros_ia` (horários em UTC), inclusive as recusadas e as que deram erro.
+**Agente de perguntas:** a IA escolhe, passo a passo, qual ferramenta usar (`resumo_do_mes`, `contas_a_pagar` ou `buscar_despesas`), o sistema executa e devolve o resultado, e a IA escreve a resposta. As ferramentas são só de leitura, têm os parâmetros conferidos e devolvem valores já formatados; a resposta só é aceita se todo valor em R$ tiver vindo de uma ferramenta. No máximo 3 consultas por pergunta. Se a consulta for do mês atual, a resposta sempre diz que os números são parciais. Cada pergunta fica registrada em `registros_ia` (horários em UTC), inclusive as recusadas e as que deram erro. Na tela, a aba Perguntar (que só aparece com a IA ligada) tem sugestões de perguntas para tocar.
 
 **Contas a pagar:** cada conta vem com os dias até o vencimento e uma situação: `vencida` (já passou), `vence_em_breve` (de hoje até 7 dias) ou `em_dia`.
 
@@ -141,8 +147,7 @@ Exemplo de despesa:
 - [x] Tela mobile-first
 - [x] Lançamento por texto livre com IA local (Ollama)
 - [x] Resumo do mês explicado pela IA, com avaliação da IA
-- [x] Agente para perguntas sobre as finanças (API)
-- [ ] Tela de perguntas e avaliação do agente
+- [x] Agente para perguntas sobre as finanças, com tela (aba Perguntar) e avaliação
 
 ## Decisões técnicas
 
@@ -178,4 +183,5 @@ Exemplo de despesa:
 - **Filtros que a pergunta não pediu são descartados**: nos testes com o modelo real, a IA inventou um filtro de lugar ("bar do dono"), a busca voltou vazia e a resposta dizia "você não gastou com bebidas", com números verdadeiros para o filtro errado. Agora o código só mantém a categoria ou o lugar se a pergunta falar dele.
 - **Totais já somados nas ferramentas**: para "onde comprei mais?", a ferramenta devolve o total por lugar e por categoria; a IA compara, mas não soma.
 - **Registros (observabilidade)**: cada pergunta guarda as ferramentas, os parâmetros, o tempo de cada passo e se a resposta foi aprovada, para entender e corrigir o que o agente faz.
+- **Avaliação do agente**: 10 de 11 perguntas certas e ferramenta certa em 11 de 11 (qwen3:4b, cerca de 45 s por pergunta). Limitação conhecida: ao listar contas, às vezes a IA cita a conta e o vencimento, mas não o valor.
 - **Sistema funciona sem IA**: se o Ollama estiver desligado, a API responde 503 com uma mensagem clara e a tela esconde o campo.

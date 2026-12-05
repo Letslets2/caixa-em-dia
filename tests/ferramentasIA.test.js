@@ -67,8 +67,8 @@ describe('contas_a_pagar', () => {
     const { dados, permitidos } = await ferramentas.contas_a_pagar({});
 
     expect(dados).toMatchObject({ total_a_pagar: 'R$ 1.358,00', quantidade: 2, vencidas: 1, vencem_em_ate_7_dias: 1 });
-    expect(dados.contas[0]).toMatchObject({ conta: 'Bebidas (Mercado Exemplo)', valor: 'R$ 1.200,00', situacao: 'vencida' });
-    expect(dados.contas[1]).toMatchObject({ conta: 'Fatura Cartão Atacado', situacao: 'vence em até 7 dias' });
+    expect(dados.contas[0]).toMatch(/^Bebidas \(Mercado Exemplo\): R\$ 1\.200,00, vencimento \d{2}\/\d{2}\/\d{4} \(VENCIDA\)$/);
+    expect(dados.contas[1]).toMatch(/^Fatura Cartão Atacado: R\$ 158,00, vencimento .* \(vence em até 7 dias\)$/);
     expect([...permitidos]).toEqual(expect.arrayContaining(['1.358,00', '1.200,00', '158,00']));
   });
 });

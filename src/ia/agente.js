@@ -22,6 +22,7 @@ const TAMANHO_MAXIMO_RESPOSTA = 600;
 const DIAS_DA_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 
 const RESPOSTA_RECUSADA = 'Não consegui conferir essa resposta com os números do sistema. Tente perguntar de outro jeito.';
+const AVISO_MES_EM_ANDAMENTO = '(Números até hoje: o mês ainda não acabou.)';
 const RESPOSTA_LIMITE = 'Não consegui responder em poucos passos. Tente uma pergunta mais direta, '
   + 'como "quanto gastei com bebidas em novembro?".';
 
@@ -59,6 +60,8 @@ A cada passo, responda o JSON:
 Regras:
 - NUNCA responda números de cabeça. Use os valores EXATAMENTE como vieram das ferramentas (ex.: "R$ 1.234,56"). Não faça contas.
 - Se a ferramenta não trouxe o dado pedido, diga que não encontrou.
+- Ao falar de contas, diga o valor e o vencimento de cada uma.
+- Se a ferramenta trouxer "mes_em_andamento": true, o mês ainda não acabou: diga "até agora".
 - Se a pergunta não for sobre as finanças do comércio, NÃO a responda: diga apenas que você só ajuda com as finanças do comércio (sem usar ferramentas).
 - Não dê conselhos de investimento.`;
 }
@@ -109,6 +112,7 @@ async function executarAgente({ provedor, ferramentas, pergunta, dataHoje }) {
   const permitidos = new Set();
   const metricas = { modelo: provedor.modelo, duracao_ms: 0, tokens_gerados: 0, chamadas_ia: 0 };
   const jaUsadas = new Set();
+  let mesEmAndamento = false; // alguma ferramenta consultou o mês atual, que ainda não acabou
 
   const terminar = (situacao, resposta, motivo) => ({ resposta, situacao, motivo, passos, metricas });
 
@@ -122,9 +126,11 @@ async function executarAgente({ provedor, ferramentas, pergunta, dataHoje }) {
     // Resposta final: só sai se passar na conferência.
     if (dados?.acao === 'responder' || !dados?.ferramenta) {
       const motivo = conferirResposta(dados?.resposta, permitidos);
-      return motivo
-        ? terminar('recusada', RESPOSTA_RECUSADA, motivo)
-        : terminar('aprovada', dados.resposta.trim(), null);
+      if (motivo) return terminar('recusada', RESPOSTA_RECUSADA, motivo);
+      // Garantia no código: um número parcial nunca aparece como se fosse do mês inteiro.
+      let texto = dados.resposta.trim();
+      if (mesEmAndamento && !/parcia|até agora|até hoje|até o momento/i.test(texto)) texto = `${texto} ${AVISO_MES_EM_ANDAMENTO}`;
+      return terminar('aprovada', texto, null);
     }
 
     if (rodada === MAXIMO_FERRAMENTAS) break; // pediu mais uma ferramenta depois do limite
@@ -148,6 +154,7 @@ async function executarAgente({ provedor, ferramentas, pergunta, dataHoje }) {
       try {
         const { dados: saida, permitidos: novos } = await ferramentas[ferramenta](argumentos);
         novos.forEach((valor) => permitidos.add(valor));
+        if (saida.mes_em_andamento) mesEmAndamento = true;
         resultado = `Resultado de ${ferramenta}: ${JSON.stringify(saida)}`;
       } catch (erro) {
         if (!(erro instanceof ErroDeValidacao)) throw erro; // erro inesperado: não é culpa da IA

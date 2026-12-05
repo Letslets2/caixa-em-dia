@@ -216,6 +216,30 @@
       <p class="nota">Faturas de cartão não entram no lucro: cada compra no cartão já conta no dia em que foi feita.</p>
       <p class="erro" id="erro-resumo" hidden></p>
     </section>
+
+    <!-- ABA PERGUNTAR (agente de IA): só aparece se a IA estiver ligada -->
+    <section id="aba-perguntar" class="aba" aria-labelledby="titulo-perguntar" hidden>
+      <h2 id="titulo-perguntar" class="titulo-secao">Perguntar</h2>
+
+      <form id="form-pergunta" class="cartao cartao-ia" novalidate>
+        <label for="pergunta-texto">✨ Pergunte sobre as finanças</label>
+        <textarea id="pergunta-texto" rows="2" maxlength="300"
+          placeholder="Ex.: quanto gastei com bebida este mês?"></textarea>
+        <div class="sugestoes" role="group" aria-label="Sugestões de perguntas">
+          <button type="button" class="sugestao">Quanto gastei com bebida este mês?</button>
+          <button type="button" class="sugestao">Quais contas vencem esta semana?</button>
+          <button type="button" class="sugestao">Onde comprei mais este mês?</button>
+          <button type="button" class="sugestao">Estou tendo lucro este mês?</button>
+        </div>
+        <button type="submit" class="botao-ia" id="botao-perguntar">Perguntar</button>
+        <p class="ia-situacao" id="pergunta-situacao" aria-live="polite"></p>
+      </form>
+
+      <p class="nota">A IA só consulta os dados, nunca altera nada. Cada valor da resposta é conferido com o sistema.</p>
+
+      <!-- Perguntas e respostas desta visita (a mais nova em cima). Montadas pelo tela.js. -->
+      <div id="conversa" class="conversa" aria-live="polite"></div>
+    </section>
   </main>
 
   <!-- Barra de abas embaixo, como num aplicativo. Ícones em SVG: ficam nítidos em qualquer tela
@@ -244,6 +268,12 @@
         <svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-4M12 16V7M17 16v-7"/></svg>
       </span>
       Resumo
+    </button>
+    <button type="button" data-aba="aba-perguntar" id="botao-aba-perguntar" hidden>
+      <span class="icone" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg>
+      </span>
+      Perguntar
     </button>
   </nav>
 </body>
