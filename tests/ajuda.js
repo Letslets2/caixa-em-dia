@@ -38,4 +38,11 @@ async function criarApiLogada(opcoes) {
   };
 }
 
-module.exports = { criarAppDeTeste, criarApiLogada, SENHA_DE_TESTE, autenticacaoDeTeste };
+// Despesa de uma categoria só, escrita do jeito curto nos testes:
+//   comItem({ categoria: 'Bebidas', valor_centavos: 5000, ... })  (tipo padrão: trabalho)
+// vira o formato da API, com a lista de itens.
+function comItem({ categoria, tipo = 'trabalho', ...dados }) {
+  return { ...dados, itens: [{ tipo, categoria, valor_centavos: dados.valor_centavos }] };
+}
+
+module.exports = { criarAppDeTeste, criarApiLogada, comItem, SENHA_DE_TESTE, autenticacaoDeTeste };

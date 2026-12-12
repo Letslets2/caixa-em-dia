@@ -5,6 +5,8 @@ const fs = require('fs');
 const { criarBanco } = require('./db');
 const { criarApp } = require('./app');
 const { criarProvedorOllama } = require('./ia/provedorOllama');
+const { fazerBackupDoDia } = require('./utils/backup');
+const { hoje } = require('./utils/datas');
 
 // Lê o arquivo .env (se existir) para as variáveis de ambiente.
 // No deploy, as variáveis costumam ser definidas direto no serviço de hospedagem, sem .env.
@@ -27,6 +29,13 @@ const OLLAMA_MODELO = process.env.OLLAMA_MODELO || 'qwen3:4b';
 async function iniciar() {
   fs.mkdirSync('data', { recursive: true });
   const db = await criarBanco(DATABASE_URL);
+
+  // Backup diário do banco local (o modo demonstração desliga, porque os dados dele são fictícios).
+  if (DATABASE_URL.startsWith('file:') && process.env.BACKUP !== 'desligado') {
+    const copia = await fazerBackupDoDia({ db, pasta: 'data/backups', dataHoje: hoje() });
+    if (copia) console.log(`Backup do dia salvo em ${copia}`);
+  }
+
   const app = criarApp({
     db,
     autenticacao: { senhaHash: process.env.SENHA_HASH, segredo: process.env.JWT_SEGREDO },

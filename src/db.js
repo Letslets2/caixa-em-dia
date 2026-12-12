@@ -7,51 +7,39 @@
 
 const { createClient } = require('@libsql/client');
 
-const CATEGORIAS = ['Alimentos', 'Bebidas', 'Quentinhas', 'Descartáveis', 'Gás', 'Outros'];
-const FORMAS_PAGAMENTO = ['dinheiro', 'pix', 'cartao', 'boleto'];
+// Cada gasto é do comércio (trabalho) ou da casa (pessoal), e cada tipo tem as suas categorias.
+// "Outros" existe nos dois: a categoria só faz sentido junto com o tipo.
+const TIPOS = ['trabalho', 'pessoal'];
+const CATEGORIAS = {
+  trabalho: ['Alimentos', 'Bebidas', 'Quentinhas', 'Descartáveis', 'Gás', 'Limpeza', 'Internet',
+    'Taxas e impostos (MEI)', 'Outros'],
+  pessoal: ['Moradia', 'Contas da casa', 'Mercado da casa', 'Farmácia e saúde', 'Transporte e combustível',
+    'Lazer', 'Pets', 'Outros'],
+};
+// Todos os nomes, sem repetir (para listas em que o tipo não importa, como o filtro da IA).
+const TODAS_AS_CATEGORIAS = [...new Set([...CATEGORIAS.trabalho, ...CATEGORIAS.pessoal])];
+
+// debito: sai da conta na hora. credito: entra na fatura do cartão. boleto: fica a pagar.
+const FORMAS_PAGAMENTO = ['dinheiro', 'pix', 'debito', 'credito', 'boleto'];
 
 // Monta a lista para o CHECK do SQL: 'Alimentos', 'Bebidas', ...
+// (Os valores são fixos, escritos aqui no código: nunca vêm do usuário.)
 const listaSql = (valores) => valores.map((v) => `'${v}'`).join(', ');
 
 async function criarBanco(url) {
   const db = createClient({ url });
 
+  // Chaves estrangeiras: o banco não deixa um item existir sem a sua despesa.
+  // (O libSQL já liga por padrão; deixamos explícito para não depender disso.)
+  await db.execute('PRAGMA foreign_keys = ON');
+
   // Datas ficam como texto no formato AAAA-MM-DD (ex.: 2026-12-01).
   // Valores ficam em centavos inteiros (R$ 340,50 = 34050).
   // Os CHECKs são uma última barreira: mesmo que a API deixe passar algo errado,
   // o banco recusa.
-  await db.execute(`
-    CREATE TABLE IF NOT EXISTS despesas (
-      id               INTEGER PRIMARY KEY AUTOINCREMENT,
-      descricao        TEXT    NOT NULL,
-      categoria        TEXT    NOT NULL CHECK (categoria IN (${listaSql(CATEGORIAS)})),
-      estabelecimento  TEXT    NOT NULL,
-      valor_centavos   INTEGER NOT NULL CHECK (valor_centavos > 0),
-      data_compra      TEXT    NOT NULL,
-      forma_pagamento  TEXT    NOT NULL CHECK (forma_pagamento IN (${listaSql(FORMAS_PAGAMENTO)})),
-      cartao           TEXT,
-      vencimento       TEXT,
-      pago             INTEGER NOT NULL DEFAULT 0 CHECK (pago IN (0, 1)),
-      data_pagamento   TEXT,
-      criado_em        TEXT    NOT NULL DEFAULT (datetime('now'))
-    )
-  `);
 
-  // Fechamento do caixa: um por dia. A data é a chave primária, então o próprio banco
-  // impede dois fechamentos no mesmo dia. O total NÃO é guardado: é calculado
-  // (cartão + Pix + dinheiro) para nunca ficar diferente da soma.
-  await db.execute(`
-    CREATE TABLE IF NOT EXISTS fechamentos (
-      data               TEXT    PRIMARY KEY,
-      cartao_centavos    INTEGER NOT NULL CHECK (cartao_centavos >= 0),
-      pix_centavos       INTEGER NOT NULL CHECK (pix_centavos >= 0),
-      dinheiro_centavos  INTEGER NOT NULL CHECK (dinheiro_centavos >= 0),
-      atualizado_em      TEXT    NOT NULL DEFAULT (datetime('now'))
-    )
-  `);
-
-  // Faturas dos cartões: só LEMBRETE de pagamento. Não entram no lucro, porque cada compra
-  // no cartão já foi lançada como despesa no dia em que foi feita (regime de competência).
+  // Faturas dos cartões de crédito. Não entram no resultado: cada compra no crédito já é
+  // lançada como despesa no dia em que foi feita (regime de competência).
   await db.execute(`
     CREATE TABLE IF NOT EXISTS faturas (
       id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -61,6 +49,58 @@ async function criarBanco(url) {
       pago            INTEGER NOT NULL DEFAULT 0 CHECK (pago IN (0, 1)),
       data_pagamento  TEXT,
       criado_em       TEXT    NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  // Despesa = UM pagamento (a nota do mercado, o boleto, o Pix). O total é a soma dos itens.
+  // fatura_id: a fatura em que a compra no crédito foi conferida (usado na conferência de faturas).
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS despesas (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      descricao        TEXT    NOT NULL,
+      estabelecimento  TEXT    NOT NULL,
+      valor_centavos   INTEGER NOT NULL CHECK (valor_centavos > 0),
+      data_compra      TEXT    NOT NULL,
+      forma_pagamento  TEXT    NOT NULL CHECK (forma_pagamento IN (${listaSql(FORMAS_PAGAMENTO)})),
+      cartao           TEXT,
+      vencimento       TEXT,
+      pago             INTEGER NOT NULL DEFAULT 0 CHECK (pago IN (0, 1)),
+      data_pagamento   TEXT,
+      fatura_id        INTEGER REFERENCES faturas(id) ON DELETE SET NULL,
+      criado_em        TEXT    NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  // Itens da despesa: quanto foi de cada categoria (ex.: a nota do mercado teve R$ 300 de
+  // Alimentos e R$ 100 de Bebidas). Uma despesa sem divisão tem um item só, com o total.
+  // ON DELETE CASCADE: ao apagar a despesa, os itens dela saem junto.
+  // O CHECK garante que a categoria pertence ao tipo (Alimentos só existe em trabalho).
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS despesa_itens (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      despesa_id      INTEGER NOT NULL REFERENCES despesas(id) ON DELETE CASCADE,
+      tipo            TEXT    NOT NULL CHECK (tipo IN (${listaSql(TIPOS)})),
+      categoria       TEXT    NOT NULL,
+      valor_centavos  INTEGER NOT NULL CHECK (valor_centavos > 0),
+      CHECK (
+        (tipo = 'trabalho' AND categoria IN (${listaSql(CATEGORIAS.trabalho)}))
+        OR (tipo = 'pessoal' AND categoria IN (${listaSql(CATEGORIAS.pessoal)}))
+      )
+    )
+  `);
+  await db.execute('CREATE INDEX IF NOT EXISTS idx_itens_despesa ON despesa_itens (despesa_id)');
+
+  // Receitas do dia (fechamento do caixa): uma linha por dia. A data é a chave primária, então
+  // o próprio banco impede dois fechamentos no mesmo dia. O total NÃO é guardado: é calculado
+  // (débito + crédito + Pix + dinheiro) para nunca ficar diferente da soma.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS fechamentos (
+      data               TEXT    PRIMARY KEY,
+      debito_centavos    INTEGER NOT NULL CHECK (debito_centavos >= 0),
+      credito_centavos   INTEGER NOT NULL CHECK (credito_centavos >= 0),
+      pix_centavos       INTEGER NOT NULL CHECK (pix_centavos >= 0),
+      dinheiro_centavos  INTEGER NOT NULL CHECK (dinheiro_centavos >= 0),
+      atualizado_em      TEXT    NOT NULL DEFAULT (datetime('now'))
     )
   `);
 
@@ -84,4 +124,4 @@ async function criarBanco(url) {
   return db;
 }
 
-module.exports = { criarBanco, CATEGORIAS, FORMAS_PAGAMENTO };
+module.exports = { criarBanco, TIPOS, CATEGORIAS, TODAS_AS_CATEGORIAS, FORMAS_PAGAMENTO };

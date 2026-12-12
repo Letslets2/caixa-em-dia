@@ -7,7 +7,7 @@ const HOJE = '2026-12-03';
 
 // Resposta "vazia" da IA (todos os campos ""), para cada teste mudar só o que importa.
 const resposta = (campos) => ({
-  tipo: 'despesa', descricao: '', categoria: '', estabelecimento: '', valor: '', forma_pagamento: '',
+  tipo: 'despesa', descricao: '', uso: '', categoria: '', estabelecimento: '', valor: '', forma_pagamento: '',
   cartao: '', quando_comprou: '', data_compra: '', vencimento_dia: '', vencimento_data: '', ...campos,
 });
 
@@ -19,16 +19,57 @@ describe('normalizarLancamento', () => {
     }), HOJE);
 
     expect(proposta).toEqual({
-      tipo: 'despesa', descricao: 'carne', categoria: 'Alimentos', estabelecimento: 'Frigorífico Exemplo',
+      tipo: 'despesa', descricao: 'carne', estabelecimento: 'Frigorífico Exemplo',
       valor_centavos: 34000, forma_pagamento: 'boleto', cartao: null, data_compra: HOJE, vencimento: '2026-12-15',
+      itens: [{ tipo: 'trabalho', categoria: 'Alimentos', valor_centavos: 34000 }],
     });
     expect(avisos).toEqual([]);
+  });
+
+  it('usa o tipo (trabalho ou pessoal) que a IA disse', () => {
+    const { proposta, avisos } = normalizarLancamento(resposta({
+      descricao: 'gasolina', uso: 'pessoal', categoria: 'Transporte e combustível', estabelecimento: 'Posto Exemplo',
+      valor: '150', forma_pagamento: 'debito',
+    }), HOJE);
+
+    expect(proposta.itens).toEqual([{ tipo: 'pessoal', categoria: 'Transporte e combustível', valor_centavos: 15000 }]);
+    expect(proposta.forma_pagamento).toBe('debito');
+    expect(avisos).toEqual([]);
+  });
+
+  it('a categoria decide o tipo quando só existe num deles (a IA marcou gasolina como trabalho)', () => {
+    const { proposta, avisos } = normalizarLancamento(resposta({
+      descricao: 'gasolina', uso: 'trabalho', categoria: 'Transporte e combustível', estabelecimento: 'Posto',
+      valor: '150', forma_pagamento: 'debito',
+    }), HOJE);
+
+    expect(proposta.itens[0]).toEqual({ tipo: 'pessoal', categoria: 'Transporte e combustível', valor_centavos: 15000 });
+    expect(avisos).toEqual([]);
+  });
+
+  it('em "Outros", vale o tipo que a IA disse', () => {
+    const { proposta } = normalizarLancamento(resposta({ uso: 'pessoal', categoria: 'Outros', valor: '50' }), HOJE);
+    expect(proposta.itens[0]).toEqual({ tipo: 'pessoal', categoria: 'Outros', valor_centavos: 5000 });
+  });
+
+  it('descarta categoria inventada, mas mantém o tipo dito', () => {
+    const { proposta, avisos } = normalizarLancamento(resposta({ uso: 'pessoal', categoria: 'Roupas', valor: '50' }), HOJE);
+
+    expect(proposta.itens[0]).toEqual({ tipo: 'pessoal', categoria: null, valor_centavos: 5000 });
+    expect(avisos).toContain('Escolha a categoria');
+  });
+
+  it('"Outros" existe nos dois tipos: sem o tipo, pede para a pessoa dizer', () => {
+    const { proposta, avisos } = normalizarLancamento(resposta({ categoria: 'Outros', valor: '50' }), HOJE);
+
+    expect(proposta.itens[0]).toMatchObject({ tipo: null, categoria: null });
+    expect(avisos).toEqual(expect.arrayContaining(['Diga se é do comércio ou pessoal', 'Escolha a categoria']));
   });
 
   it('calcula "ontem" e converte "89,90" sem ponto flutuante', () => {
     const { proposta } = normalizarLancamento(resposta({
       descricao: 'copos', categoria: 'Descartáveis', estabelecimento: 'Atacado Exemplo',
-      valor: '89,90', forma_pagamento: 'cartao', cartao: 'Cartão Atacado', quando_comprou: 'ontem',
+      valor: '89,90', forma_pagamento: 'credito', cartao: 'Cartão Atacado', quando_comprou: 'ontem',
     }), HOJE);
 
     expect(proposta).toMatchObject({ valor_centavos: 8990, data_compra: '2026-12-02', cartao: 'Cartão Atacado' });
@@ -39,7 +80,7 @@ describe('normalizarLancamento', () => {
       descricao: 'carne', categoria: 'Carnes', estabelecimento: 'Mercado', valor: 'trezentos', forma_pagamento: 'fiado',
     }), HOJE);
 
-    expect(proposta).toMatchObject({ categoria: null, forma_pagamento: null, valor_centavos: null });
+    expect(proposta).toMatchObject({ forma_pagamento: null, valor_centavos: null, itens: [{ categoria: null }] });
     expect(avisos).toEqual(expect.arrayContaining(['Informe o valor', 'Escolha a categoria', 'Escolha como pagou']));
   });
 
@@ -50,7 +91,7 @@ describe('normalizarLancamento', () => {
     expect(avisos).toContain('Confira a data da compra');
   });
 
-  it('avisa quando o boleto não tem vencimento e ignora cartão em compra que não é no cartão', () => {
+  it('avisa quando o boleto não tem vencimento e ignora cartão em compra que não é no crédito', () => {
     const { proposta, avisos } = normalizarLancamento(resposta({ forma_pagamento: 'boleto', cartao: 'Cartão 1' }), HOJE);
 
     expect(proposta.cartao).toBeNull();
@@ -58,7 +99,7 @@ describe('normalizarLancamento', () => {
   });
 
   it.each(['cartão', 'Cartão de crédito', ' credito '])('não aceita "%s" como nome do cartão (não diz qual é)', (generico) => {
-    const { proposta, avisos } = normalizarLancamento(resposta({ forma_pagamento: 'cartao', cartao: generico }), HOJE);
+    const { proposta, avisos } = normalizarLancamento(resposta({ forma_pagamento: 'credito', cartao: generico }), HOJE);
 
     expect(proposta.cartao).toBeNull();
     expect(avisos).toContain('Diga qual cartão');
@@ -71,6 +112,13 @@ describe('normalizarLancamento', () => {
 
     expect(proposta).toEqual({ tipo: 'fatura', cartao: 'Cartão Exemplo', valor_centavos: 125000, vencimento: '2026-12-10' });
     expect(avisos).toEqual([]);
+  });
+
+  it('só aceita fatura se a frase falar em "fatura" (boleto não é fatura)', () => {
+    const daIA = resposta({ tipo: 'fatura', valor: '210', forma_pagamento: 'boleto', vencimento_dia: '10' });
+
+    expect(normalizarLancamento(daIA, HOJE, 'conta de luz de casa 210, boleto pra dia 10').proposta.tipo).toBe('despesa');
+    expect(normalizarLancamento(daIA, HOJE, 'fatura do cartão 210 vence dia 10').proposta.tipo).toBe('fatura');
   });
 
   it('aguenta resposta quebrada da IA sem lançar erro', () => {

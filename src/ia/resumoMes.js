@@ -18,11 +18,13 @@ const ESQUEMA_RESUMO = {
 };
 
 const PROMPT_RESUMO = `Você explica as finanças do mês para o dono de um pequeno bar/restaurante, em português simples.
-Você recebe FATOS já calculados. Escreva de 2 a 3 frases curtas, em texto corrido, sem listas e sem títulos, falando direto com o dono como "você" (ex.: "Em novembro você teve lucro de ...").
+O lucro ou prejuízo é do COMÉRCIO (receitas menos gastos do comércio). Os gastos pessoais são da casa e ficam à parte.
+Você recebe FATOS já calculados. Escreva de 2 a 4 frases curtas, em texto corrido, sem listas e sem títulos, falando direto com o dono como "você" (ex.: "Em novembro você teve lucro de ...").
 Regras:
 - Use SOMENTE os fatos recebidos. Escreva os valores EXATAMENTE como vieram (ex.: "R$ 1.234,56").
 - NÃO faça contas, NÃO arredonde e NÃO invente números.
 - Se o resultado for prejuízo, use a palavra "prejuízo"; se for lucro, use "lucro".
+- Se houver "gastos_pessoais", diga quanto foi e qual foi o saldo do mês (o que sobrou depois deles).
 - Se "periodo" for "parcial", o mês ainda não acabou: diga "até agora". Se for "mês completo", NÃO diga que é parcial.
 - Não dê conselhos.`;
 
@@ -50,17 +52,25 @@ function montarFatos(resumo, resumoAnterior, { emAndamento = false } = {}) {
   const fatos = {
     mes: mesParaBr(resumo.mes),
     entrou: reais(resumo.entradas_centavos),
-    saiu: reais(resumo.saidas_centavos),
+    saiu_com_o_comercio: reais(resumo.saidas_por_tipo.trabalho),
     resultado: resumo.lucro_centavos < 0 ? 'prejuízo' : 'lucro',
     valor_do_resultado: reais(resumo.lucro_centavos),
   };
   fatos.periodo = emAndamento ? 'parcial' : 'mês completo';
 
-  // Maior gasto: a categoria com mais saídas e quanto ela representa do total.
-  const categorias = Object.entries(resumo.saidas_por_categoria);
+  // Gastos pessoais e o saldo (o que sobrou depois deles): só aparecem se houve gasto pessoal.
+  if (resumo.saidas_por_tipo.pessoal > 0) {
+    fatos.gastos_pessoais = reais(resumo.saidas_por_tipo.pessoal);
+    fatos.saldo_do_mes = resumo.saldo_centavos < 0
+      ? `negativo em ${reais(resumo.saldo_centavos)}`
+      : reais(resumo.saldo_centavos);
+  }
+
+  // Maior gasto do comércio: a categoria com mais saídas e quanto ela representa das saídas do comércio.
+  const categorias = Object.entries(resumo.saidas_por_categoria.trabalho);
   if (categorias.length) {
     const [nome, total] = categorias.reduce((maior, atual) => (atual[1] > maior[1] ? atual : maior));
-    const porcentagem = Math.round((total * 100) / resumo.saidas_centavos);
+    const porcentagem = Math.round((total * 100) / resumo.saidas_por_tipo.trabalho);
     permitidos.add(`${porcentagem}%`);
     fatos.maior_gasto = { categoria: nome, valor: reais(total), porcentagem_das_saidas: `${porcentagem}%` };
   }
@@ -111,10 +121,13 @@ function textoPadrao(fatos, resumo) {
   if (!temDados(resumo)) return `Ainda não há lançamentos em ${fatos.mes}.`;
 
   const quando = fatos.periodo === 'parcial' ? `Em ${fatos.mes}, até agora,` : `Em ${fatos.mes}`;
-  const frases = [`${quando} entrou ${fatos.entrou} e saiu ${fatos.saiu}: ${textoResultado(resumo.lucro_centavos)}.`];
+  const frases = [`${quando} o comércio teve ${fatos.entrou} de receitas e ${fatos.saiu_com_o_comercio} de despesas: ${textoResultado(resumo.lucro_centavos)}.`];
   if (fatos.maior_gasto) {
     const { categoria, valor, porcentagem_das_saidas: porcentagem } = fatos.maior_gasto;
-    frases.push(`O maior gasto foi ${categoria}, com ${valor} (${porcentagem} das saídas).`);
+    frases.push(`O maior gasto foi ${categoria}, com ${valor} (${porcentagem} das despesas do comércio).`);
+  }
+  if (fatos.gastos_pessoais) {
+    frases.push(`Os gastos pessoais foram ${fatos.gastos_pessoais}, e o saldo do mês ficou ${fatos.saldo_do_mes}.`);
   }
   if (fatos.comparacao) {
     const { mes_anterior: mes, resultado_anterior: anterior, este_mes_foi: situacao } = fatos.comparacao;

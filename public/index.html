@@ -83,8 +83,13 @@
           <input id="despesa-valor" inputmode="decimal" placeholder="0,00" autocomplete="off" required>
         </div>
 
-        <fieldset class="chips" id="despesa-categorias">
+        <!-- Categorias: uma linha por categoria. Com uma linha só, o valor é o total da despesa.
+             Ao dividir (ex.: nota do mercado com comida e bebida), cada linha tem o seu valor. -->
+        <fieldset class="itens" id="despesa-itens">
           <legend>Categoria</legend>
+          <div id="itens-linhas"></div>
+          <p class="itens-soma" id="itens-soma" aria-live="polite" hidden></p>
+          <button type="button" id="botao-dividir" class="botao-link">+ Dividir em outra categoria</button>
         </fieldset>
 
         <label for="despesa-descricao">O que comprou</label>
@@ -99,7 +104,7 @@
         </fieldset>
 
         <div id="grupo-cartao" class="grupo-condicional" hidden>
-          <label for="despesa-cartao">Qual cartão</label>
+          <label for="despesa-cartao">Qual cartão de crédito</label>
           <input id="despesa-cartao" list="lista-cartoes" maxlength="200">
         </div>
 
@@ -117,7 +122,7 @@
 
       <form id="form-fatura" class="cartao" novalidate hidden>
         <p class="nota">A fatura é só um lembrete para pagar: ela não entra no lucro,
-          porque cada compra no cartão já foi lançada como despesa.</p>
+          porque cada compra no crédito já foi lançada como despesa.</p>
 
         <label for="fatura-cartao">Cartão</label>
         <input id="fatura-cartao" list="lista-cartoes" maxlength="200" required>
@@ -147,10 +152,16 @@
         <input id="caixa-data" type="date" required>
         <p class="dica" id="caixa-situacao"></p>
 
-        <label for="caixa-cartao">Cartão</label>
+        <label for="caixa-debito">Cartão de débito</label>
         <div class="campo-dinheiro">
           <span aria-hidden="true">R$</span>
-          <input id="caixa-cartao" inputmode="decimal" placeholder="0,00" autocomplete="off">
+          <input id="caixa-debito" inputmode="decimal" placeholder="0,00" autocomplete="off">
+        </div>
+
+        <label for="caixa-credito">Cartão de crédito</label>
+        <div class="campo-dinheiro">
+          <span aria-hidden="true">R$</span>
+          <input id="caixa-credito" inputmode="decimal" placeholder="0,00" autocomplete="off">
         </div>
 
         <label for="caixa-pix">Pix</label>
@@ -191,8 +202,10 @@
       </div>
 
       <div class="entradas-saidas">
-        <div class="cartao mini"><span>Entrou</span><strong id="resumo-entradas">R$ 0,00</strong></div>
-        <div class="cartao mini"><span>Saiu</span><strong id="resumo-saidas">R$ 0,00</strong></div>
+        <div class="cartao mini"><span>Receitas</span><strong id="resumo-entradas">R$ 0,00</strong></div>
+        <div class="cartao mini"><span>Despesas do comércio</span><strong id="resumo-saidas">R$ 0,00</strong></div>
+        <div class="cartao mini"><span>Despesas pessoais</span><strong id="resumo-pessoais">R$ 0,00</strong></div>
+        <div class="cartao mini"><span>Saldo do mês</span><strong id="resumo-saldo">R$ 0,00</strong></div>
       </div>
 
       <!-- Explicação em linguagem simples. Sempre funciona: sem IA, o sistema monta um texto padrão. -->
@@ -204,16 +217,22 @@
       </div>
 
       <div class="cartao bloco-barras">
-        <h3>Para onde foi o dinheiro</h3>
+        <h3>Despesas do comércio</h3>
         <ul class="barras" id="barras-saidas"></ul>
       </div>
 
       <div class="cartao bloco-barras">
-        <h3>Como o dinheiro entrou</h3>
+        <h3>Despesas pessoais</h3>
+        <ul class="barras" id="barras-pessoais"></ul>
+      </div>
+
+      <div class="cartao bloco-barras">
+        <h3>Receitas por forma de recebimento</h3>
         <ul class="barras" id="barras-entradas"></ul>
       </div>
 
-      <p class="nota">Faturas de cartão não entram no lucro: cada compra no cartão já conta no dia em que foi feita.</p>
+      <p class="nota">O lucro é do comércio (receitas − despesas do comércio). O saldo do mês desconta também as despesas pessoais.
+        Faturas de cartão não entram: cada compra no crédito já conta no dia em que foi feita.</p>
       <p class="erro" id="erro-resumo" hidden></p>
     </section>
 

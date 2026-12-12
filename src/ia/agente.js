@@ -12,7 +12,7 @@
 // Proteções: limite de passos, parâmetros conferidos pelas ferramentas (todas só de leitura)
 // e conferência da resposta: todo valor em R$ precisa ter vindo de uma ferramenta.
 
-const { CATEGORIAS } = require('../db');
+const { TODAS_AS_CATEGORIAS } = require('../db');
 const { ErroDeValidacao } = require('../erros');
 const { mesParaBr, somarMeses } = require('../../public/js/formatos');
 const { DESCRICAO_FERRAMENTAS, NOMES_FERRAMENTAS } = require('./ferramentas');
@@ -33,7 +33,7 @@ const ESQUEMA_PASSO = {
     acao: { type: 'string', enum: ['usar_ferramenta', 'responder'] },
     ferramenta: { type: 'string', enum: [...NOMES_FERRAMENTAS, ''] },
     mes: { type: 'string' },
-    categoria: { type: 'string', enum: [...CATEGORIAS, ''] },
+    categoria: { type: 'string', enum: [...TODAS_AS_CATEGORIAS, ''] },
     estabelecimento: { type: 'string' },
     resposta: { type: 'string' },
   },
@@ -45,13 +45,16 @@ function montarPromptAgente(dataHoje) {
   const mes = dataHoje.slice(0, 7);
   const mesPassado = somarMeses(mes, -1);
   return `Você é o assistente financeiro de um pequeno bar/restaurante e responde perguntas sobre as finanças usando as ferramentas do sistema.
+O sistema registra os gastos do comércio (trabalho) e também os gastos pessoais da família (casa), pagos com o dinheiro do comércio.
 Hoje é ${diaDaSemana}, ${dataHoje}. Este mês: ${mes} (${mesParaBr(mes)}). Mês passado: ${mesPassado} (${mesParaBr(mesPassado)}).
 
 Ferramentas:
 ${DESCRICAO_FERRAMENTAS}
 
-Categorias: Alimentos (carne, frango, verdura, arroz), Bebidas (cerveja, refrigerante, água), Quentinhas (embalagens de quentinha),
-Descartáveis (copos, guardanapos, sacolas), Gás (botijão), Outros.
+Categorias do comércio: Alimentos (carne, frango, verdura, arroz), Bebidas (cerveja, refrigerante, água), Quentinhas (embalagens de quentinha),
+Descartáveis (copos, guardanapos, sacolas), Gás (botijão), Limpeza, Internet, Taxas e impostos (MEI), Outros.
+Categorias pessoais: Moradia (condomínio), Contas da casa (luz, gás, internet, celular), Mercado da casa, Farmácia e saúde,
+Transporte e combustível (gasolina), Lazer, Pets, Outros.
 
 A cada passo, responda o JSON:
 - Para buscar dados: acao "usar_ferramenta", o nome em "ferramenta" e os parâmetros: mes no formato AAAA-MM; categoria só se a pergunta falar de um tipo de compra; estabelecimento só se a pergunta citar o nome de um mercado ou fornecedor. O que não usar fica "". resposta "".
@@ -69,20 +72,34 @@ Regras:
 // Tira acentos e maiúsculas, para comparar palavras ("Hortifrúti" = "hortifruti").
 const normalizar = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-// Palavras que indicam cada categoria na pergunta (sem acento). "bebida" -> Bebidas, "botijão" -> Gás...
+// Palavras que indicam cada categoria na pergunta (chaves e palavras sem acento e em minúsculas).
+// "bebida" -> Bebidas, "botijão" -> Gás, "gasolina" -> Transporte e combustível...
 const PALAVRAS_DA_CATEGORIA = {
-  Alimentos: ['aliment', 'comida', 'carne', 'frango', 'peixe', 'verdura', 'legume', 'arroz', 'feijao', 'tempero', 'hortifruti'],
-  Bebidas: ['bebida', 'cerveja', 'refri', 'agua', 'suco'],
-  Quentinhas: ['quentinha', 'marmita', 'embalage'],
-  Descartaveis: ['descartave', 'copo', 'guardanapo', 'sacola', 'palito'],
-  Gas: ['gas', 'botij'],
-  Outros: ['outro'],
+  alimentos: ['aliment', 'comida', 'carne', 'frango', 'peixe', 'verdura', 'legume', 'arroz', 'feijao', 'tempero', 'hortifruti'],
+  bebidas: ['bebida', 'cerveja', 'refri', 'agua', 'suco'],
+  quentinhas: ['quentinha', 'marmita', 'embalage'],
+  descartaveis: ['descartave', 'copo', 'guardanapo', 'sacola', 'palito'],
+  gas: ['gas ', 'botij'],
+  limpeza: ['limpeza', 'detergente', 'sabao', 'desinfetante', 'agua sanitaria'],
+  internet: ['internet', 'wifi', 'wi-fi'],
+  'taxas e impostos (mei)': ['taxa', 'imposto', ' mei ', ' das '],
+  outros: ['outro'],
+  moradia: ['moradia', 'condominio', 'aluguel'],
+  'contas da casa': ['conta', 'luz', 'energia', 'gas da casa', 'internet', 'celular', 'telefone'],
+  'mercado da casa': ['mercado da casa', 'compras da casa', 'mercado de casa'],
+  'farmacia e saude': ['farmacia', 'remedio', 'saude', 'medico', 'consulta'],
+  'transporte e combustivel': ['transporte', 'combustivel', 'gasolina', 'uber', 'onibus', 'carro'],
+  lazer: ['lazer', 'passeio', 'restaurante', 'cinema', 'viagem'],
+  pets: ['pet', 'cachorro', 'gato', 'racao', 'veterinario'],
 };
 
 // O filtro de categoria só vale se a pergunta falou desse tipo de compra.
 function categoriaFoiCitada(categoria, pergunta) {
-  const palavras = PALAVRAS_DA_CATEGORIA[normalizar(categoria).replace(/^./, (l) => l.toUpperCase())] ?? [];
-  return palavras.some((palavra) => normalizar(pergunta).includes(palavra));
+  const palavras = PALAVRAS_DA_CATEGORIA[normalizar(categoria)] ?? [];
+  // Espaços nas pontas: palavras curtas são procuradas com espaço (" mei", "gas ") para não casar
+  // com pedaços de outras ("meio", "gasolina"), e assim também valem no começo e no fim da frase.
+  const texto = ` ${normalizar(pergunta).replace(/[?!.,]/g, ' ')} `;
+  return palavras.some((palavra) => texto.includes(palavra));
 }
 
 // O filtro de lugar só vale se a pergunta citou esse lugar. Modelos pequenos às vezes inventam

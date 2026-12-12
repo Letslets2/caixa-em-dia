@@ -209,6 +209,54 @@ button:focus-visible, .chip input:focus-visible + span {
   font-variant-numeric: tabular-nums;
 }
 
+/* Lista de categorias (select com grupos Comércio / Pessoal) */
+select {
+  width: 100%;
+  min-height: var(--altura-toque);
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 1.05rem;
+  color: var(--texto);
+  background: #fff;
+  border: 1.5px solid var(--borda-campo);
+  border-radius: var(--raio-campo);
+}
+select:focus {
+  outline: none;
+  border-color: var(--madeira);
+  box-shadow: 0 0 0 4px rgba(242, 177, 46, 0.45);
+}
+
+/* Categorias da despesa: uma linha por categoria; o valor e o "×" só aparecem ao dividir */
+.itens { border: 0; margin: 18px 0 0; padding: 0; min-width: 0; }
+.itens legend { margin: 0 0 8px; padding: 0; }
+.item-linha { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.item-linha select { flex: 1 1 auto; min-width: 0; }
+.item-linha .item-valor { flex: 0 0 150px; }
+.item-linha .item-valor input { min-height: var(--altura-toque); font-size: 1.05rem; padding-left: 40px; }
+.item-linha .item-valor[hidden], .item-linha .botao-remover[hidden] { display: none; }
+.botao-remover {
+  flex: 0 0 var(--altura-toque);
+  height: var(--altura-toque);
+  border: 1.5px solid var(--borda-campo);
+  border-radius: var(--raio-campo);
+  background: #fff;
+  color: var(--vermelho);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.botao-link {
+  margin-top: 2px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--madeira-clara);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.itens-soma { margin: 4px 0 6px; font-size: 0.95rem; color: var(--vermelho); font-weight: 600; }
+.itens-soma.itens-soma-ok { color: #2e6b34; }
+
 /* Campos que aparecem conforme a escolha (cartão / boleto): entram com um leve destaque */
 .grupo-condicional {
   margin-top: 14px;

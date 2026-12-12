@@ -31,51 +31,81 @@ async function preencherComDadosFicticios(db) {
   const faturas = criarFaturasServico(criarFaturasRepositorio(db));
   const fechamentos = criarFechamentosServico(criarFechamentosRepositorio(db));
 
-  // Caixa do dia: últimos 30 dias, fechado às segundas-feiras.
+  // Receitas do dia: últimos 30 dias, fechado às segundas-feiras.
   for (let n = 30; n >= 0; n--) {
     const data = diasAtras(n);
     if (new Date(`${data}T12:00:00`).getDay() === 1) continue;
     await fechamentos.salvar(data, {
-      cartao_centavos: variar(n + 1, 70000, 180000),
+      debito_centavos: variar(n + 1, 30000, 70000),
+      credito_centavos: variar(n + 2, 40000, 110000),
       pix_centavos: variar(n + 3, 25000, 85000),
       dinheiro_centavos: variar(n + 5, 5000, 30000),
     });
   }
 
-  // Compras do dia a dia (já pagas).
-  const compra = (n, dados) => despesas.cadastrar({ data_compra: diasAtras(n), ...dados });
+  // Item de uma categoria só (o total inteiro nela).
+  const trabalho = (categoria, valor) => [{ tipo: 'trabalho', categoria, valor_centavos: valor }];
+  const pessoal = (categoria, valor) => [{ tipo: 'pessoal', categoria, valor_centavos: valor }];
+  const compra = (n, dados) => despesas.cadastrar({
+    data_compra: diasAtras(n), valor_centavos: dados.itens.reduce((soma, i) => soma + i.valor_centavos, 0), ...dados,
+  });
+
+  // Compra da semana no mercado, no crédito, com a nota DIVIDIDA: comida e bebida do comércio
+  // e uma parte para a casa.
   for (let n = 28; n >= 0; n -= 7) {
-    await compra(n, { descricao: 'Compra da semana', categoria: 'Alimentos', estabelecimento: 'Mercado Exemplo',
-      valor_centavos: variar(n + 2, 65000, 95000), forma_pagamento: 'cartao', cartao: 'Cartão Exemplo' });
-    await compra(n, { descricao: 'Embalagens de quentinha', categoria: 'Quentinhas', estabelecimento: 'Embalagens Exemplo',
-      valor_centavos: variar(n + 4, 18000, 26000), forma_pagamento: 'pix' });
+    await compra(n, {
+      descricao: 'Compra da semana', estabelecimento: 'Mercado Exemplo', forma_pagamento: 'credito', cartao: 'Cartão Exemplo',
+      itens: [
+        { tipo: 'trabalho', categoria: 'Alimentos', valor_centavos: variar(n + 2, 45000, 65000) },
+        { tipo: 'trabalho', categoria: 'Bebidas', valor_centavos: variar(n + 7, 12000, 20000) },
+        { tipo: 'pessoal', categoria: 'Mercado da casa', valor_centavos: variar(n + 9, 8000, 15000) },
+      ],
+    });
+    await compra(n, { descricao: 'Embalagens de quentinha', estabelecimento: 'Embalagens Exemplo',
+      forma_pagamento: 'pix', itens: trabalho('Quentinhas', variar(n + 4, 18000, 26000)) });
   }
   for (let n = 27; n >= 0; n -= 9) {
-    await compra(n, { descricao: 'Botijão de gás', categoria: 'Gás', estabelecimento: 'Gás Exemplo',
-      valor_centavos: 12500, forma_pagamento: 'pix' });
+    await compra(n, { descricao: 'Botijão de gás', estabelecimento: 'Gás Exemplo', forma_pagamento: 'pix',
+      itens: trabalho('Gás', 12500) });
   }
   for (let n = 25; n >= 0; n -= 6) {
-    await compra(n, { descricao: 'Verduras e legumes', categoria: 'Alimentos', estabelecimento: 'Hortifruti Exemplo',
-      valor_centavos: variar(n + 6, 9000, 16000), forma_pagamento: 'dinheiro' });
+    await compra(n, { descricao: 'Verduras e legumes', estabelecimento: 'Hortifruti Exemplo', forma_pagamento: 'dinheiro',
+      itens: trabalho('Alimentos', variar(n + 6, 9000, 16000)) });
   }
-  await compra(20, { descricao: 'Copos e guardanapos', categoria: 'Descartáveis', estabelecimento: 'Atacado Exemplo',
-    valor_centavos: 15800, forma_pagamento: 'cartao', cartao: 'Cartão Atacado' });
+  await compra(20, { descricao: 'Copos e guardanapos', estabelecimento: 'Atacado Exemplo', forma_pagamento: 'credito',
+    cartao: 'Cartão Atacado', itens: trabalho('Descartáveis', 15800) });
+  await compra(18, { descricao: 'Produtos de limpeza', estabelecimento: 'Atacado Exemplo', forma_pagamento: 'debito',
+    itens: trabalho('Limpeza', 8900) });
+  await compra(15, { descricao: 'DAS do MEI', estabelecimento: 'Receita Federal', forma_pagamento: 'pix',
+    itens: trabalho('Taxas e impostos (MEI)', 7590) });
+  await compra(10, { descricao: 'Internet do comércio', estabelecimento: 'Provedor Exemplo', forma_pagamento: 'debito',
+    itens: trabalho('Internet', 9990) });
+
+  // Gastos pessoais (da casa), pagos com o dinheiro do comércio.
+  await compra(22, { descricao: 'Condomínio', estabelecimento: 'Condomínio Exemplo', forma_pagamento: 'pix',
+    itens: pessoal('Moradia', 65000) });
+  await compra(19, { descricao: 'Conta de luz', estabelecimento: 'Companhia de Luz Exemplo', forma_pagamento: 'debito',
+    itens: pessoal('Contas da casa', 21000) });
+  await compra(14, { descricao: 'Gasolina', estabelecimento: 'Posto Exemplo', forma_pagamento: 'credito',
+    cartao: 'Cartão Exemplo', itens: pessoal('Transporte e combustível', 25000) });
+  await compra(9, { descricao: 'Remédios', estabelecimento: 'Farmácia Exemplo', forma_pagamento: 'debito',
+    itens: pessoal('Farmácia e saúde', 8750) });
+  await compra(5, { descricao: 'Ração', estabelecimento: 'Pet Shop Exemplo', forma_pagamento: 'pix',
+    itens: pessoal('Pets', 12000) });
 
   // Boletos de fornecedores: um já pago e três pendentes (vencido, vencendo e em dia).
-  const boleto = (n, vencimento, dados) => despesas.cadastrar({
-    data_compra: diasAtras(n), forma_pagamento: 'boleto', vencimento, ...dados,
-  });
-  const pago = await boleto(24, diasAtras(10), { descricao: 'Bebidas', categoria: 'Bebidas',
-    estabelecimento: 'Distribuidora Exemplo', valor_centavos: 214000 });
+  const boleto = (n, vencimento, dados) => compra(n, { forma_pagamento: 'boleto', vencimento, ...dados });
+  const pago = await boleto(24, diasAtras(10), { descricao: 'Bebidas', estabelecimento: 'Distribuidora Exemplo',
+    itens: trabalho('Bebidas', 214000) });
   await despesas.pagar(pago.id, diasAtras(10));
-  await boleto(12, diasAtras(2), { descricao: 'Carnes e frango', categoria: 'Alimentos',
-    estabelecimento: 'Frigorífico Exemplo', valor_centavos: 145000 });
-  await boleto(6, somarDias(hoje(), 3), { descricao: 'Cervejas e refrigerantes', categoria: 'Bebidas',
-    estabelecimento: 'Distribuidora Exemplo', valor_centavos: 238000 });
-  await boleto(2, somarDias(hoje(), 15), { descricao: 'Descartáveis', categoria: 'Descartáveis',
-    estabelecimento: 'Atacado Exemplo', valor_centavos: 32000 });
+  await boleto(12, diasAtras(2), { descricao: 'Carnes e frango', estabelecimento: 'Frigorífico Exemplo',
+    itens: trabalho('Alimentos', 145000) });
+  await boleto(6, somarDias(hoje(), 3), { descricao: 'Cervejas e refrigerantes', estabelecimento: 'Distribuidora Exemplo',
+    itens: trabalho('Bebidas', 238000) });
+  await boleto(2, somarDias(hoje(), 15), { descricao: 'Descartáveis', estabelecimento: 'Atacado Exemplo',
+    itens: trabalho('Descartáveis', 32000) });
 
-  // Faturas dos cartões (só lembretes).
+  // Faturas dos cartões de crédito (por enquanto, lembretes de pagamento).
   await faturas.cadastrar({ cartao: 'Cartão Exemplo', valor_centavos: 312000, vencimento: somarDias(hoje(), 5) });
   await faturas.cadastrar({ cartao: 'Cartão Atacado', valor_centavos: 15800, vencimento: somarDias(hoje(), 20) });
 }
@@ -88,6 +118,7 @@ async function iniciarDemo() {
   db.close();
 
   process.env.PORT = '3001';
+  process.env.BACKUP = 'desligado'; // dados fictícios: não precisa de backup
   process.env.DATABASE_URL = `file:${ARQUIVO_DEMO}`;
   process.env.SENHA_HASH = bcrypt.hashSync(SENHA_DEMO, 10);
   // Segredo novo a cada vez: um login da demonstração nunca vale no sistema real.

@@ -1,6 +1,6 @@
 // Testes de integração dos ERROS: a API responde com o status e a mensagem certos.
 
-const { criarApiLogada } = require('./ajuda');
+const { criarApiLogada, comItem } = require('./ajuda');
 
 let api;
 
@@ -10,7 +10,7 @@ beforeEach(async () => {
 
 describe('validação (400)', () => {
   it('responde 400 com a lista de problemas quando faltam dados', async () => {
-    const resposta = await api.post('/despesas').send({ descricao: 'Sem valor' });
+    const resposta = await api.post('/despesas').send(comItem({ descricao: 'Sem valor' }));
 
     expect(resposta.status).toBe(400);
     expect(resposta.body.erro).toBe('Dados inválidos');
@@ -41,10 +41,10 @@ describe('validação (400)', () => {
   });
 
   it('responde 400 para data_pagamento inválida', async () => {
-    await api.post('/despesas').send({
+    await api.post('/despesas').send(comItem({
       descricao: 'Carne', categoria: 'Alimentos', estabelecimento: 'Distribuidora Exemplo',
       valor_centavos: 120000, forma_pagamento: 'boleto', vencimento: '2026-12-15',
-    });
+    }));
 
     const resposta = await api.patch('/despesas/1/pagar').send({ data_pagamento: '15/12/2026' });
 

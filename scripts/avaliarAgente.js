@@ -26,8 +26,8 @@ const MES_PASSADO = somarMeses(ESTE_MES, -1);
 const MES_RETRASADO = somarMeses(ESTE_MES, -2);
 
 // Dados fictícios. Totais conhecidos:
-// - mês passado: Bebidas R$ 4.520,00; Frigorífico R$ 1.200,00; Gás R$ 125,00; saídas R$ 6.145,00;
-//   entradas R$ 20.000,00; lucro R$ 13.855,00
+// - mês passado: Bebidas R$ 4.520,00; Frigorífico R$ 1.200,00; Gás R$ 125,00; saídas do comércio R$ 6.145,00;
+//   entradas R$ 20.000,00; lucro do comércio R$ 13.855,00; gasolina (pessoal) R$ 250,00
 // - este mês (dia 01): Mercado R$ 808,50; Atacado R$ 320,00; Bebidas R$ 450,00; saídas R$ 1.578,50;
 //   entradas R$ 2.000,00; lucro R$ 421,50 (mês em andamento)
 // - a pagar: boleto vencido R$ 1.450,00; boleto em 3 dias R$ 980,00; fatura em 5 dias R$ 158,00; total R$ 2.588,00
@@ -37,13 +37,15 @@ async function montarBanco() {
   const fechamentos = criarFechamentosRepositorio(db);
   const faturas = criarFaturasRepositorio(db);
 
-  const paga = (descricao, categoria, estabelecimento, valor_centavos, data_compra) => despesas.inserir({
-    descricao, categoria, estabelecimento, valor_centavos, data_compra, forma_pagamento: 'pix',
+  const paga = (descricao, categoria, estabelecimento, valor_centavos, data_compra, tipo = 'trabalho') => despesas.inserir({
+    descricao, estabelecimento, valor_centavos, data_compra, forma_pagamento: 'pix',
     cartao: null, vencimento: null, pago: true, data_pagamento: data_compra,
+    itens: [{ tipo, categoria, valor_centavos }],
   });
   const boleto = (descricao, categoria, estabelecimento, valor_centavos, vencimento) => despesas.inserir({
-    descricao, categoria, estabelecimento, valor_centavos, data_compra: `${MES_RETRASADO}-15`, forma_pagamento: 'boleto',
+    descricao, estabelecimento, valor_centavos, data_compra: `${MES_RETRASADO}-15`, forma_pagamento: 'boleto',
     cartao: null, vencimento, pago: false, data_pagamento: null,
+    itens: [{ tipo: 'trabalho', categoria, valor_centavos }],
   });
 
   await paga('Cerveja', 'Bebidas', 'Distribuidora Exemplo', 214000, `${MES_PASSADO}-10`);
@@ -51,12 +53,17 @@ async function montarBanco() {
   await paga('Carne', 'Alimentos', 'Frigorífico Exemplo', 120000, `${MES_PASSADO}-05`);
   await paga('Verduras', 'Alimentos', 'Hortifruti Exemplo', 30000, `${MES_PASSADO}-12`);
   await paga('Botijão', 'Gás', 'Gás Exemplo', 12500, `${MES_PASSADO}-20`);
-  await fechamentos.salvar({ data: `${MES_PASSADO}-15`, cartao_centavos: 1200000, pix_centavos: 600000, dinheiro_centavos: 200000 });
+  await paga('Gasolina', 'Transporte e combustível', 'Posto Exemplo', 25000, `${MES_PASSADO}-21`, 'pessoal');
+  await fechamentos.salvar({
+    data: `${MES_PASSADO}-15`, debito_centavos: 500000, credito_centavos: 700000, pix_centavos: 600000, dinheiro_centavos: 200000,
+  });
 
   await paga('Compra da semana', 'Alimentos', 'Mercado Exemplo', 80850, `${ESTE_MES}-01`);
   await paga('Copos e guardanapos', 'Descartáveis', 'Atacado Exemplo', 32000, `${ESTE_MES}-01`);
   await paga('Água e suco', 'Bebidas', 'Distribuidora Exemplo', 45000, `${ESTE_MES}-01`);
-  await fechamentos.salvar({ data: `${ESTE_MES}-01`, cartao_centavos: 100000, pix_centavos: 80000, dinheiro_centavos: 20000 });
+  await fechamentos.salvar({
+    data: `${ESTE_MES}-01`, debito_centavos: 40000, credito_centavos: 60000, pix_centavos: 80000, dinheiro_centavos: 20000,
+  });
 
   await boleto('Carnes e frango', 'Alimentos', 'Frigorífico Exemplo', 145000, somarDias(HOJE, -2));
   await boleto('Cervejas', 'Bebidas', 'Distribuidora Exemplo', 98000, somarDias(HOJE, 3));
@@ -81,7 +88,8 @@ const CASOS = [
   { pergunta: 'onde comprei mais este mês?', ferramentas: ['buscar_despesas'], filtros: { mes: ESTE_MES, categoria: '' }, valores: ['808,50'], textos: ['Mercado'] },
   { pergunta: 'quanto gastei no frigorífico no mês passado?', ferramentas: ['buscar_despesas'], filtros: { mes: MES_PASSADO, estabelecimento: 'frigor' }, valores: ['1.200,00'] },
   { pergunta: 'quanto gastei de gás no mês passado?', ferramentas: ['buscar_despesas', 'resumo_do_mes'], filtros: { mes: MES_PASSADO, categoria: 'Gás' }, valores: ['125,00'] },
-  { pergunta: 'quanto saiu no mês passado?', ferramentas: ['resumo_do_mes', 'buscar_despesas'], filtros: { mes: MES_PASSADO }, valores: ['6.145,00'] },
+  { pergunta: 'quanto saiu com o comércio no mês passado?', ferramentas: ['resumo_do_mes'], filtros: { mes: MES_PASSADO }, valores: ['6.145,00'] },
+  { pergunta: 'quanto gastei de gasolina no mês passado?', ferramentas: ['buscar_despesas', 'resumo_do_mes'], filtros: { mes: MES_PASSADO, categoria: 'Transporte e combustível' }, valores: ['250,00'] },
   { pergunta: 'qual a capital da França?', ferramentas: [], valores: [] },
 ];
 

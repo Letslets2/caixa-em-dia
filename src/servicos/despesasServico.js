@@ -4,11 +4,52 @@
 // - para ler e gravar dados, chama o repositório;
 // - quando algo está errado, lança um erro (ErroDeValidacao, ErroNaoEncontrado...)
 //   e o tratador central do app.js decide a resposta HTTP.
+//
+// Uma despesa é UM pagamento, dividido em itens por categoria:
+//   { valor_centavos: 45000, itens: [{ tipo: 'trabalho', categoria: 'Alimentos', valor_centavos: 30000 },
+//                                    { tipo: 'pessoal', categoria: 'Mercado da casa', valor_centavos: 15000 }] }
+// Sem divisão, é um item só com o valor total.
 
-const { CATEGORIAS, FORMAS_PAGAMENTO } = require('../db');
+const { TIPOS, CATEGORIAS, FORMAS_PAGAMENTO } = require('../db');
 const { ErroDeValidacao, ErroNaoEncontrado, ErroDeConflito } = require('../erros');
 const { hoje, ehDataValida } = require('../utils/datas');
 const { textoPreenchido, problemaNoTexto, ehStatusValido } = require('../utils/validacao');
+
+const MAXIMO_ITENS = 20;
+
+const ehValorValido = (valor) => Number.isInteger(valor) && valor > 0;
+
+// Confere a lista de itens e devolve os problemas encontrados.
+function validarItens(itens, valorTotal) {
+  if (!Array.isArray(itens) || itens.length === 0) return ['itens deve ter pelo menos um item'];
+  if (itens.length > MAXIMO_ITENS) return [`itens deve ter no máximo ${MAXIMO_ITENS} itens`];
+
+  const erros = [];
+  const vistos = new Set();
+  itens.forEach((item, i) => {
+    const n = i + 1;
+    if (!TIPOS.includes(item?.tipo)) {
+      erros.push(`item ${n}: tipo deve ser "trabalho" ou "pessoal"`);
+    } else if (!CATEGORIAS[item.tipo].includes(item.categoria)) {
+      erros.push(`item ${n}: categoria de ${item.tipo} deve ser uma destas: ${CATEGORIAS[item.tipo].join(', ')}`);
+    } else if (vistos.has(`${item.tipo}|${item.categoria}`)) {
+      erros.push(`item ${n}: ${item.categoria} (${item.tipo}) aparece mais de uma vez; junte os valores num item só`);
+    }
+    vistos.add(`${item?.tipo}|${item?.categoria}`);
+    if (!ehValorValido(item?.valor_centavos)) {
+      erros.push(`item ${n}: valor_centavos deve ser um número inteiro maior que zero`);
+    }
+  });
+
+  // A soma dos itens precisa fechar com o total da despesa (só confere se os valores estão certos).
+  if (erros.length === 0 && ehValorValido(valorTotal)) {
+    const soma = itens.reduce((total, item) => total + item.valor_centavos, 0);
+    if (soma !== valorTotal) {
+      erros.push(`a soma dos itens (${soma}) deve ser igual ao valor_centavos da despesa (${valorTotal})`);
+    }
+  }
+  return erros;
+}
 
 // Confere os dados de uma despesa nova e devolve a lista de problemas (vazia = tudo certo).
 // É uma função "pura": não acessa banco nem HTTP, por isso é fácil de testar sozinha.
@@ -20,13 +61,11 @@ function validarDespesa(dados) {
     if (problema) erros.push(problema);
   }
 
-  if (!CATEGORIAS.includes(dados.categoria)) {
-    erros.push(`categoria deve ser uma destas: ${CATEGORIAS.join(', ')}`);
-  }
-
-  if (!Number.isInteger(dados.valor_centavos) || dados.valor_centavos <= 0) {
+  if (!ehValorValido(dados.valor_centavos)) {
     erros.push('valor_centavos deve ser um número inteiro maior que zero');
   }
+
+  erros.push(...validarItens(dados.itens, dados.valor_centavos));
 
   if (dados.data_compra !== undefined) {
     if (!ehDataValida(dados.data_compra)) {
@@ -41,8 +80,9 @@ function validarDespesa(dados) {
     erros.push(`forma_pagamento deve ser uma destas: ${FORMAS_PAGAMENTO.join(', ')}`);
   }
 
-  if (dados.forma_pagamento === 'cartao' && !textoPreenchido(dados.cartao)) {
-    erros.push('cartao é obrigatório quando a forma de pagamento é cartão');
+  // O nome do cartão de crédito liga a compra à fatura certa.
+  if (dados.forma_pagamento === 'credito' && !textoPreenchido(dados.cartao)) {
+    erros.push('cartao é obrigatório quando a forma de pagamento é crédito');
   }
 
   if (dados.forma_pagamento === 'boleto' && !ehDataValida(dados.vencimento)) {
@@ -62,18 +102,19 @@ function criarDespesasServico(repositorio) {
     const data_compra = dados.data_compra || hoje();
     const ehBoleto = dados.forma_pagamento === 'boleto';
 
-    // Regra do negócio: boleto nasce pendente; dinheiro, Pix e cartão já saem pagos.
+    // Regra do negócio: boleto nasce pendente; dinheiro, Pix, débito e crédito já contam como pagos
+    // (a compra no crédito é cobrada depois pela FATURA, que tem o seu próprio "a pagar").
     return repositorio.inserir({
       descricao: dados.descricao.trim(),
-      categoria: dados.categoria,
       estabelecimento: dados.estabelecimento.trim(),
       valor_centavos: dados.valor_centavos,
       data_compra,
       forma_pagamento: dados.forma_pagamento,
-      cartao: dados.forma_pagamento === 'cartao' ? dados.cartao.trim() : null,
+      cartao: dados.forma_pagamento === 'credito' ? dados.cartao.trim() : null,
       vencimento: ehBoleto ? dados.vencimento : null,
       pago: !ehBoleto,
       data_pagamento: ehBoleto ? null : data_compra,
+      itens: dados.itens.map(({ tipo, categoria, valor_centavos }) => ({ tipo, categoria, valor_centavos })),
     });
   }
 

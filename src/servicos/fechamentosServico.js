@@ -1,11 +1,11 @@
-// fechamentosServico.js: regras do fechamento de caixa do dia.
+// fechamentosServico.js: regras do fechamento de caixa do dia (as receitas: débito, crédito, Pix e dinheiro).
 
 const { ErroDeValidacao } = require('../erros');
 const { hoje, ehDataValida, mesAtual, ehMesValido } = require('../utils/datas');
 
-const CAMPOS_VALORES = ['cartao_centavos', 'pix_centavos', 'dinheiro_centavos'];
+const CAMPOS_VALORES = ['debito_centavos', 'credito_centavos', 'pix_centavos', 'dinheiro_centavos'];
 
-// Confere a data e os três valores. Zero é permitido (ex.: dia sem nenhum Pix).
+// Confere a data e os quatro valores. Zero é permitido (ex.: dia sem nenhum Pix).
 function validarFechamento(data, valores) {
   const erros = [];
 
@@ -36,7 +36,8 @@ function criarFechamentosServico(repositorio) {
     const existia = await repositorio.buscarPorData(data);
     const fechamento = await repositorio.salvar({
       data,
-      cartao_centavos: valores.cartao_centavos,
+      debito_centavos: valores.debito_centavos,
+      credito_centavos: valores.credito_centavos,
       pix_centavos: valores.pix_centavos,
       dinheiro_centavos: valores.dinheiro_centavos,
     });

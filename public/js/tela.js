@@ -10,11 +10,19 @@
   const { Api } = window;
   const $ = (id) => document.getElementById(id);
 
-  const CATEGORIAS = ['Alimentos', 'Bebidas', 'Quentinhas', 'Descartáveis', 'Gás', 'Outros'];
+  // As mesmas listas do servidor (src/db.js). O servidor confere de novo ao salvar.
+  const CATEGORIAS = {
+    trabalho: ['Alimentos', 'Bebidas', 'Quentinhas', 'Descartáveis', 'Gás', 'Limpeza', 'Internet',
+      'Taxas e impostos (MEI)', 'Outros'],
+    pessoal: ['Moradia', 'Contas da casa', 'Mercado da casa', 'Farmácia e saúde', 'Transporte e combustível',
+      'Lazer', 'Pets', 'Outros'],
+  };
+  const NOMES_DOS_TIPOS = { trabalho: 'Comércio', pessoal: 'Pessoal' };
   const FORMAS_PAGAMENTO = [
     { valor: 'dinheiro', rotulo: 'Dinheiro' },
     { valor: 'pix', rotulo: 'Pix' },
-    { valor: 'cartao', rotulo: 'Cartão' },
+    { valor: 'debito', rotulo: 'Débito' },
+    { valor: 'credito', rotulo: 'Crédito' },
     { valor: 'boleto', rotulo: 'Boleto' },
   ];
 
@@ -291,11 +299,16 @@
       $('lucro-rotulo').textContent = lucro < 0 ? '▼ Prejuízo do mês' : '▲ Lucro do mês';
       $('lucro-valor').textContent = centavosParaReais(Math.abs(lucro));
       $('resumo-entradas').textContent = centavosParaReais(corpo.entradas_centavos);
-      $('resumo-saidas').textContent = centavosParaReais(corpo.saidas_centavos);
+      $('resumo-saidas').textContent = centavosParaReais(corpo.saidas_por_tipo.trabalho);
+      $('resumo-pessoais').textContent = centavosParaReais(corpo.saidas_por_tipo.pessoal);
+      $('resumo-saldo').textContent = centavosParaReais(corpo.saldo_centavos);
 
-      montarBarras($('barras-saidas'), Object.entries(corpo.saidas_por_categoria), 'Nenhuma despesa neste mês.');
-      const { cartao, pix, dinheiro } = corpo.entradas_por_forma;
-      montarBarras($('barras-entradas'), [['Cartão', cartao], ['Pix', pix], ['Dinheiro', dinheiro]], 'Nenhum caixa lançado neste mês.');
+      montarBarras($('barras-saidas'), Object.entries(corpo.saidas_por_categoria.trabalho), 'Nenhuma despesa do comércio neste mês.');
+      montarBarras($('barras-pessoais'), Object.entries(corpo.saidas_por_categoria.pessoal), 'Nenhuma despesa pessoal neste mês.');
+      const { debito, credito, pix, dinheiro } = corpo.entradas_por_forma;
+      montarBarras($('barras-entradas'),
+        [['Cartão de débito', debito], ['Cartão de crédito', credito], ['Pix', pix], ['Dinheiro', dinheiro]],
+        'Nenhum caixa lançado neste mês.');
     } catch (erro) {
       $('erro-resumo').textContent = erro.message;
       $('erro-resumo').hidden = false;
@@ -498,7 +511,8 @@
     mostrarFormulario('form-despesa');
     prepararFormDespesa();
     $('despesa-valor').value = proposta.valor_centavos ? centavosParaCampo(proposta.valor_centavos) : '';
-    if (proposta.categoria) marcarOpcao('categoria', proposta.categoria);
+    const [item] = proposta.itens ?? [];
+    if (item?.tipo && item?.categoria) $('itens-linhas').querySelector('select').value = `${item.tipo}|${item.categoria}`;
     $('despesa-descricao').value = campo(proposta.descricao);
     $('despesa-estabelecimento').value = campo(proposta.estabelecimento);
     if (proposta.forma_pagamento) marcarOpcao('forma_pagamento', proposta.forma_pagamento);
@@ -533,18 +547,106 @@
     }
   });
 
-  criarChips($('despesa-categorias'), 'categoria', CATEGORIAS.map((c) => ({ valor: c, rotulo: c })));
   criarChips($('despesa-formas'), 'forma_pagamento', FORMAS_PAGAMENTO);
 
-  // Campo do cartão só para cartão; vencimento só para boleto.
+  // ---------- Categorias da despesa (itens) ----------
+  // Uma linha = uma categoria. Com uma linha só, o valor dela é o total da despesa.
+  // Ao dividir, cada linha ganha o seu valor e a soma precisa fechar com o total.
+
+  // Lista de categorias agrupada por tipo. O valor da opção junta os dois: "trabalho|Alimentos".
+  function criarSeletorCategoria() {
+    const select = criar('select', 'item-categoria');
+    select.setAttribute('aria-label', 'Categoria');
+    select.append(new Option('Escolha a categoria', ''));
+    for (const tipo of Object.keys(CATEGORIAS)) {
+      const grupo = document.createElement('optgroup');
+      grupo.label = NOMES_DOS_TIPOS[tipo];
+      for (const categoria of CATEGORIAS[tipo]) grupo.append(new Option(categoria, `${tipo}|${categoria}`));
+      select.append(grupo);
+    }
+    return select;
+  }
+
+  function adicionarLinhaItem() {
+    const linha = criar('div', 'item-linha');
+    const valor = criar('div', 'campo-dinheiro item-valor');
+    const campo = criar('input');
+    campo.inputMode = 'decimal';
+    campo.placeholder = '0,00';
+    campo.autocomplete = 'off';
+    campo.setAttribute('aria-label', 'Valor desta categoria');
+    campo.addEventListener('input', atualizarItens);
+    const rs = criar('span', null, 'R$');
+    rs.setAttribute('aria-hidden', 'true');
+    valor.append(rs, campo);
+
+    const remover = criarBotao('botao-remover', '×');
+    remover.setAttribute('aria-label', 'Remover esta categoria');
+    remover.addEventListener('click', () => {
+      linha.remove();
+      atualizarItens();
+    });
+
+    linha.append(criarSeletorCategoria(), valor, remover);
+    $('itens-linhas').append(linha);
+    atualizarItens();
+    return linha;
+  }
+
+  // Mostra os valores e o "×" só quando há divisão, e a soma das linhas comparada com o total.
+  function atualizarItens() {
+    const linhas = [...$('itens-linhas').children];
+    const dividido = linhas.length > 1;
+    for (const linha of linhas) {
+      linha.querySelector('.item-valor').hidden = !dividido;
+      linha.querySelector('.botao-remover').hidden = !dividido;
+    }
+    $('itens-soma').hidden = !dividido;
+    if (!dividido) return;
+
+    const total = reaisParaCentavos($('despesa-valor').value) ?? 0;
+    const soma = linhas.reduce((acc, l) => acc + (reaisParaCentavos(l.querySelector('input').value) ?? 0), 0);
+    const diferenca = total - soma;
+    let texto = `Soma das categorias: ${centavosParaReais(soma)} de ${centavosParaReais(total)}`;
+    if (diferenca > 0) texto += ` · faltam ${centavosParaReais(diferenca)}`;
+    if (diferenca < 0) texto += ` · passou ${centavosParaReais(-diferenca)}`;
+    if (diferenca === 0 && total > 0) texto += ' ✓';
+    $('itens-soma').textContent = texto;
+    $('itens-soma').classList.toggle('itens-soma-ok', diferenca === 0 && total > 0);
+  }
+
+  // Lê as linhas e devolve { itens, problemas } no formato da API.
+  function lerItens(total) {
+    const linhas = [...$('itens-linhas').children];
+    const problemas = [];
+    const itens = linhas.map((linha, i) => {
+      const [tipo, categoria] = (linha.querySelector('select').value || '|').split('|');
+      const valor = linhas.length === 1 ? total : reaisParaCentavos(linha.querySelector('input').value);
+      if (!categoria) problemas.push(linhas.length === 1 ? 'Escolha a categoria' : `Escolha a categoria da linha ${i + 1}`);
+      if (linhas.length > 1 && !valor) problemas.push(`Digite o valor da linha ${i + 1}`);
+      return { tipo, categoria, valor_centavos: valor };
+    });
+    if (linhas.length > 1 && total && problemas.length === 0) {
+      const soma = itens.reduce((acc, item) => acc + item.valor_centavos, 0);
+      if (soma !== total) problemas.push(`A soma das categorias (${centavosParaReais(soma)}) precisa ser igual ao valor da despesa (${centavosParaReais(total)})`);
+    }
+    return { itens, problemas };
+  }
+
+  $('botao-dividir').addEventListener('click', () => adicionarLinhaItem().querySelector('select').focus());
+  $('despesa-valor').addEventListener('input', atualizarItens);
+
+  // Campo do cartão só para crédito; vencimento só para boleto.
   $('despesa-formas').addEventListener('change', () => {
     const forma = escolhido($('form-despesa'), 'forma_pagamento');
-    $('grupo-cartao').hidden = forma !== 'cartao';
+    $('grupo-cartao').hidden = forma !== 'credito';
     $('grupo-vencimento').hidden = forma !== 'boleto';
   });
 
   function prepararFormDespesa() {
     $('form-despesa').reset();
+    $('itens-linhas').replaceChildren();
+    adicionarLinhaItem();
     $('grupo-cartao').hidden = true;
     $('grupo-vencimento').hidden = true;
     $('despesa-data').value = hojeIso();
@@ -561,24 +663,25 @@
     // Conferência na tela, com mensagens simples. A API confere tudo de novo (nunca confiar só na tela).
     const problemas = [];
     if (!valor) problemas.push('Digite o valor. Exemplo: 340,50');
-    if (!escolhido(form, 'categoria')) problemas.push('Escolha a categoria');
+    const { itens, problemas: problemasItens } = lerItens(valor);
+    problemas.push(...problemasItens);
     if (!$('despesa-descricao').value.trim()) problemas.push('Diga o que comprou');
     if (!$('despesa-estabelecimento').value.trim()) problemas.push('Diga onde comprou');
     if (!forma) problemas.push('Escolha como pagou');
-    if (forma === 'cartao' && !$('despesa-cartao').value.trim()) problemas.push('Diga qual cartão');
+    if (forma === 'credito' && !$('despesa-cartao').value.trim()) problemas.push('Diga qual cartão de crédito');
     if (forma === 'boleto' && !$('despesa-vencimento').value) problemas.push('Escolha o vencimento do boleto');
     mostrarErros($('erro-despesa'), problemas);
     if (problemas.length) return;
 
     const despesa = {
       descricao: $('despesa-descricao').value.trim(),
-      categoria: escolhido(form, 'categoria'),
       estabelecimento: $('despesa-estabelecimento').value.trim(),
       valor_centavos: valor,
       forma_pagamento: forma,
       data_compra: $('despesa-data').value,
+      itens,
     };
-    if (forma === 'cartao') despesa.cartao = $('despesa-cartao').value.trim();
+    if (forma === 'credito') despesa.cartao = $('despesa-cartao').value.trim();
     if (forma === 'boleto') despesa.vencimento = $('despesa-vencimento').value;
 
     await enquantoSalva(form, async () => {
@@ -627,7 +730,8 @@
   // ---------- Caixa do dia ----------
 
   const CAMPOS_CAIXA = [
-    { id: 'caixa-cartao', campo: 'cartao_centavos', nome: 'Cartão' },
+    { id: 'caixa-debito', campo: 'debito_centavos', nome: 'Cartão de débito' },
+    { id: 'caixa-credito', campo: 'credito_centavos', nome: 'Cartão de crédito' },
     { id: 'caixa-pix', campo: 'pix_centavos', nome: 'Pix' },
     { id: 'caixa-dinheiro', campo: 'dinheiro_centavos', nome: 'Dinheiro' },
   ];

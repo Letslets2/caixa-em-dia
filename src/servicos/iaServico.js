@@ -57,7 +57,7 @@ function criarIAServico({
     // Log simples para acompanhar a IA (tempo e tamanho da resposta). Sem o texto: pode ter dados do negócio.
     if (process.env.NODE_ENV !== 'test') console.info(`[ia] interpretar: ${metricas.modelo}, ${metricas.duracao_ms} ms, ${metricas.tokens_gerados} tokens`);
 
-    return { ...normalizarLancamento(dados, dataHoje), metricas };
+    return { ...normalizarLancamento(dados, dataHoje, texto), metricas };
   }
 
   // "Explicar o mês": o código calcula os fatos, a IA escreve e o código confere o texto.

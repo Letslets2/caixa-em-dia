@@ -158,6 +158,13 @@ describe('filtros citados na pergunta', () => {
     ['Gás', 'quanto paguei de botijão?', true],
     ['Descartáveis', 'gasto com copos e guardanapos', true],
     ['Alimentos', 'comprei mais no atacado ou no mercado?', false],
+    ['Gás', 'quanto gastei de gás?', true],
+    ['Gás', 'quanto gastei de gasolina?', false], // "gasolina" não é o gás do comércio
+    ['Transporte e combustível', 'quanto gastei de gasolina?', true],
+    ['Taxas e impostos (MEI)', 'quanto paguei de MEI?', true],
+    ['Taxas e impostos (MEI)', 'gastei mais no meio do mês?', false], // "meio" não é MEI
+    ['Moradia', 'quanto foi o condomínio?', true],
+    ['Pets', 'quanto gastei com ração?', true],
   ])('categoria %s em "%s" -> %s', (categoria, pergunta, esperado) => {
     expect(categoriaFoiCitada(categoria, pergunta)).toBe(esperado);
   });

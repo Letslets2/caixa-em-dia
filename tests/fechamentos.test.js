@@ -6,7 +6,7 @@ beforeEach(async () => {
   api = await criarApiLogada();
 });
 
-const caixa = { cartao_centavos: 120000, pix_centavos: 45000, dinheiro_centavos: 20000 };
+const caixa = { debito_centavos: 50000, credito_centavos: 70000, pix_centavos: 45000, dinheiro_centavos: 20000 };
 const salvarCaixa = (data, valores) => api.put(`/fechamentos/${data}`).send(valores);
 
 describe('PUT /fechamentos/:data', () => {
@@ -29,7 +29,7 @@ describe('PUT /fechamentos/:data', () => {
   });
 
   it('aceita um dia com tudo zero', async () => {
-    const resposta = await salvarCaixa('2026-11-29', { cartao_centavos: 0, pix_centavos: 0, dinheiro_centavos: 0 });
+    const resposta = await salvarCaixa('2026-11-29', { debito_centavos: 0, credito_centavos: 0, pix_centavos: 0, dinheiro_centavos: 0 });
 
     expect(resposta.status).toBe(201);
     expect(resposta.body.total_centavos).toBe(0);
@@ -43,12 +43,12 @@ describe('PUT /fechamentos/:data', () => {
   });
 
   it('recusa data inválida e valores negativos ou faltando', async () => {
-    const resposta = await salvarCaixa('30-11-2026', { cartao_centavos: -1, pix_centavos: 100 });
+    const resposta = await salvarCaixa('30-11-2026', { debito_centavos: -1, credito_centavos: 0, pix_centavos: 100 });
 
     expect(resposta.status).toBe(400);
     expect(resposta.body.detalhes).toEqual([
       'data deve ser uma data válida no formato AAAA-MM-DD',
-      'cartao_centavos deve ser um número inteiro maior ou igual a zero',
+      'debito_centavos deve ser um número inteiro maior ou igual a zero',
       'dinheiro_centavos deve ser um número inteiro maior ou igual a zero',
     ]);
   });

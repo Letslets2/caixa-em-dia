@@ -19,11 +19,11 @@ const CARTOES = ['Cartão Atacado', 'Nubank'];
 // Só os campos listados em "esperado" são conferidos. null = a IA NÃO deve inventar esse campo.
 const CASOS = [
   { frase: 'comprei 340 de carne no frigorífico, boleto pra dia 15',
-    esperado: { tipo: 'despesa', valor_centavos: 34000, categoria: 'Alimentos', estabelecimento: 'Frigorífico Exemplo', forma_pagamento: 'boleto', vencimento: '2026-12-15' } },
+    esperado: { tipo: 'despesa', valor_centavos: 34000, uso: 'trabalho', categoria: 'Alimentos', estabelecimento: 'Frigorífico Exemplo', forma_pagamento: 'boleto', vencimento: '2026-12-15' } },
   { frase: 'gás 125 no pix',
     esperado: { tipo: 'despesa', valor_centavos: 12500, categoria: 'Gás', forma_pagamento: 'pix', estabelecimento: null } },
   { frase: 'ontem passei 89,90 de guardanapo e copo no cartão do atacado',
-    esperado: { tipo: 'despesa', valor_centavos: 8990, categoria: 'Descartáveis', forma_pagamento: 'cartao', cartao: 'Cartão Atacado', data_compra: '2026-12-03' } },
+    esperado: { tipo: 'despesa', valor_centavos: 8990, categoria: 'Descartáveis', forma_pagamento: 'credito', cartao: 'Cartão Atacado', data_compra: '2026-12-03' } },
   { frase: 'fatura do cartão atacado deu 1.250,40, vence dia 10',
     esperado: { tipo: 'fatura', valor_centavos: 125040, cartao: 'Cartão Atacado', vencimento: '2026-12-10' } },
   { frase: '2 caixas de cerveja no mercado, 180 reais em dinheiro',
@@ -37,7 +37,7 @@ const CASOS = [
   { frase: 'paguei 60 de verdura no hortifruti',
     esperado: { tipo: 'despesa', valor_centavos: 6000, categoria: 'Alimentos', estabelecimento: 'Hortifruti Exemplo', forma_pagamento: null } },
   { frase: 'refrigerante e água, 210 no cartão',
-    esperado: { tipo: 'despesa', valor_centavos: 21000, categoria: 'Bebidas', forma_pagamento: 'cartao', cartao: null } },
+    esperado: { tipo: 'despesa', valor_centavos: 21000, categoria: 'Bebidas', forma_pagamento: 'credito', cartao: null } },
   { frase: 'comprei arroz e feijão no dia 01/12, 156 no pix',
     esperado: { tipo: 'despesa', valor_centavos: 15600, categoria: 'Alimentos', forma_pagamento: 'pix', data_compra: '2026-12-01' } },
   { frase: 'botijão 120',
@@ -48,6 +48,13 @@ const CASOS = [
     esperado: { tipo: 'despesa', valor_centavos: 27000, categoria: 'Alimentos', forma_pagamento: 'boleto', vencimento: '2026-12-18' } },
   { frase: 'fatura do cartão atacado 2.100 vencendo em 05/01/2027',
     esperado: { tipo: 'fatura', valor_centavos: 210000, cartao: 'Cartão Atacado', vencimento: '2027-01-05' } },
+  // Gastos pessoais (da casa)
+  { frase: 'gasolina 150 no débito',
+    esperado: { tipo: 'despesa', valor_centavos: 15000, uso: 'pessoal', categoria: 'Transporte e combustível', forma_pagamento: 'debito' } },
+  { frase: 'condomínio 650 no pix',
+    esperado: { tipo: 'despesa', valor_centavos: 65000, uso: 'pessoal', categoria: 'Moradia', forma_pagamento: 'pix' } },
+  { frase: 'conta de luz de casa 210, boleto pra dia 10',
+    esperado: { tipo: 'despesa', valor_centavos: 21000, uso: 'pessoal', categoria: 'Contas da casa', forma_pagamento: 'boleto', vencimento: '2026-12-10' } },
 ];
 
 // Nomes (lugar e cartão) contam como certos se um contém o outro, sem diferenciar maiúsculas:
@@ -80,7 +87,10 @@ async function avaliar() {
   console.log(`Avaliando ${modelo} com ${CASOS.length} frases (hoje = ${DATA_HOJE})...\n`);
   for (const [i, { frase, esperado }] of CASOS.entries()) {
     const { dados, metricas } = await provedor.gerarJSON({ sistema, mensagem: frase, esquema: ESQUEMA_LANCAMENTO });
-    const { proposta } = normalizarLancamento(dados, DATA_HOJE);
+    const { proposta: completa } = normalizarLancamento(dados, DATA_HOJE, frase);
+    // A despesa vem com os itens; a IA sugere um item só, então comparamos o tipo e a categoria dele.
+    const [item] = completa.itens ?? [];
+    const proposta = { ...completa, uso: item?.tipo ?? null, categoria: item?.categoria ?? null };
     tempos.push(metricas.duracao_ms);
 
     const errados = [];

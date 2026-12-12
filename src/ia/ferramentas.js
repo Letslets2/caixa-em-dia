@@ -6,7 +6,7 @@
 // - Os valores voltam já formatados em R$, calculados pelo sistema. A IA só copia;
 //   e cada valor entra na lista de "permitidos", usada para conferir a resposta final.
 
-const { CATEGORIAS } = require('../db');
+const { TODAS_AS_CATEGORIAS } = require('../db');
 const { ErroDeValidacao } = require('../erros');
 const { mesAtual, ehMesValido } = require('../utils/datas');
 const { centavosParaReais, dataParaBr, mesParaBr } = require('../../public/js/formatos');
@@ -15,7 +15,7 @@ const LIMITE_ITENS = 10; // listas curtas: a IA lê mais rápido e erra menos
 const TAMANHO_MAXIMO_NOME = 100;
 
 // Descrição das ferramentas para o prompt da IA.
-const DESCRICAO_FERRAMENTAS = `- resumo_do_mes (usa: mes): quanto entrou, quanto saiu, lucro ou prejuízo e as saídas por categoria.
+const DESCRICAO_FERRAMENTAS = `- resumo_do_mes (usa: mes): quanto entrou, quanto saiu com o comércio, lucro ou prejuízo do comércio, gastos pessoais (da casa), saldo do mês e as saídas por categoria.
 - contas_a_pagar (não usa parâmetros): boletos e faturas que ainda não foram pagos, com vencimento e situação.
 - buscar_despesas (usa: mes; opcionais: categoria, estabelecimento): total, quantidade, totais por lugar e por categoria, e a lista das despesas do mês que batem com o filtro. Para comparar lugares ou categorias, use sem filtro e veja os totais.`;
 
@@ -40,7 +40,9 @@ function lerMes(mes) {
 
 function lerCategoria(categoria) {
   if (!categoria) return null;
-  if (!CATEGORIAS.includes(categoria)) throw new ErroDeValidacao([`categoria inválida: "${categoria}" (use: ${CATEGORIAS.join(', ')})`]);
+  if (!TODAS_AS_CATEGORIAS.includes(categoria)) {
+    throw new ErroDeValidacao([`categoria inválida: "${categoria}" (use: ${TODAS_AS_CATEGORIAS.join(', ')})`]);
+  }
   return categoria;
 }
 
@@ -60,16 +62,20 @@ function criarFerramentas({ resumoServico, contasAPagarServico, despesasReposito
   async function resumo_do_mes({ mes }) {
     const resumo = await resumoServico.doMes(lerMes(mes));
     const { reais, permitidos } = criarFormatador();
+    const porCategoria = (tipo) => Object.fromEntries(
+      Object.entries(resumo.saidas_por_categoria[tipo]).map(([categoria, total]) => [categoria, reais(total)]),
+    );
     const dados = {
       mes: mesParaBr(resumo.mes),
       mes_em_andamento: resumo.mes >= mesAtual(),
       entrou: reais(resumo.entradas_centavos),
-      saiu: reais(resumo.saidas_centavos),
-      resultado: resumo.lucro_centavos < 0 ? 'prejuízo' : 'lucro',
+      saiu_com_o_comercio: reais(resumo.saidas_por_tipo.trabalho),
+      resultado_do_comercio: resumo.lucro_centavos < 0 ? 'prejuízo' : 'lucro',
       valor_do_resultado: reais(resumo.lucro_centavos),
-      saidas_por_categoria: Object.fromEntries(
-        Object.entries(resumo.saidas_por_categoria).map(([categoria, total]) => [categoria, reais(total)]),
-      ),
+      gastos_pessoais: reais(resumo.saidas_por_tipo.pessoal),
+      saldo_do_mes: resumo.saldo_centavos < 0 ? `negativo em ${reais(resumo.saldo_centavos)}` : reais(resumo.saldo_centavos),
+      saidas_do_comercio_por_categoria: porCategoria('trabalho'),
+      gastos_pessoais_por_categoria: porCategoria('pessoal'),
     };
     return { dados, permitidos };
   }
@@ -92,9 +98,11 @@ function criarFerramentas({ resumoServico, contasAPagarServico, despesasReposito
     return { dados, permitidos };
   }
 
+  // Trabalha com os ITENS das despesas: uma nota dividida entre Alimentos e Bebidas conta
+  // a parte de cada categoria no lugar certo.
   async function buscar_despesas({ mes, categoria, estabelecimento }) {
     const filtro = { mes: lerMes(mes), categoria: lerCategoria(categoria), estabelecimento: lerNome(estabelecimento) };
-    const despesas = await despesasRepositorio.buscarNoMes(filtro);
+    const despesas = await despesasRepositorio.buscarItensNoMes(filtro);
     const { reais, permitidos } = criarFormatador();
     const dados = {
       mes_em_andamento: filtro.mes >= mesAtual(),
@@ -104,7 +112,7 @@ function criarFerramentas({ resumoServico, contasAPagarServico, despesasReposito
         ...(filtro.estabelecimento && { estabelecimento: filtro.estabelecimento }),
       },
       total: reais(despesas.reduce((soma, d) => soma + d.valor_centavos, 0)),
-      quantidade: despesas.length,
+      quantidade: new Set(despesas.map((d) => d.despesa_id)).size,
       // Totais já somados pelo código: para comparar ("onde comprei mais?") a IA não precisa fazer conta.
       total_por_lugar: somarPor(despesas, 'estabelecimento', reais),
       total_por_categoria: somarPor(despesas, 'categoria', reais),
@@ -113,6 +121,7 @@ function criarFerramentas({ resumoServico, contasAPagarServico, despesasReposito
         descricao: d.descricao,
         onde: d.estabelecimento,
         categoria: d.categoria,
+        tipo: d.tipo,
         valor: reais(d.valor_centavos),
       })),
     };

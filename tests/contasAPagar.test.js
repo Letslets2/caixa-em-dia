@@ -1,4 +1,4 @@
-const { criarApiLogada } = require('./ajuda');
+const { criarApiLogada, comItem } = require('./ajuda');
 const { hoje, somarDias } = require('../src/utils/datas');
 
 let api;
@@ -10,10 +10,10 @@ beforeEach(async () => {
 // Datas relativas a hoje, para o teste funcionar em qualquer dia em que rodar.
 const daquiA = (dias) => somarDias(hoje(), dias);
 
-const boleto = (descricao, valor_centavos, vencimento) => api.post('/despesas').send({
+const boleto = (descricao, valor_centavos, vencimento) => api.post('/despesas').send(comItem({
   descricao, categoria: 'Alimentos', estabelecimento: 'Distribuidora Exemplo',
   valor_centavos, forma_pagamento: 'boleto', vencimento,
-});
+}));
 const fatura = (cartao, valor_centavos, vencimento) =>
   api.post('/faturas').send({ cartao, valor_centavos, vencimento });
 
@@ -42,9 +42,9 @@ describe('GET /contas-a-pagar', () => {
     await api.patch('/despesas/1/pagar').send({});
     await fatura('Cartão 1', 20000, daquiA(1));
     await api.patch('/faturas/1/pagar').send({});
-    await api.post('/despesas').send({
+    await api.post('/despesas').send(comItem({
       descricao: 'Gás', categoria: 'Gás', estabelecimento: 'Loja', valor_centavos: 12000, forma_pagamento: 'pix',
-    });
+    }));
 
     const resposta = await api.get('/contas-a-pagar');
 

@@ -26,10 +26,14 @@ beforeEach(async () => {
   });
 });
 
-const despesa = (campos) => despesas.inserir({
-  descricao: 'Compra', categoria: 'Alimentos', estabelecimento: 'Mercado Exemplo', valor_centavos: 10000,
-  data_compra: '2026-11-10', forma_pagamento: 'pix', cartao: null, vencimento: null, pago: true, data_pagamento: '2026-11-10', ...campos,
-});
+// Despesa de uma categoria só (o repositório recebe os itens prontos).
+const despesa = ({ categoria = 'Alimentos', tipo = 'trabalho', ...campos }) => {
+  const dados = {
+    descricao: 'Compra', estabelecimento: 'Mercado Exemplo', valor_centavos: 10000,
+    data_compra: '2026-11-10', forma_pagamento: 'pix', cartao: null, vencimento: null, pago: true, data_pagamento: '2026-11-10', ...campos,
+  };
+  return despesas.inserir({ ...dados, itens: [{ tipo, categoria, valor_centavos: dados.valor_centavos }] });
+};
 
 describe('buscar_despesas', () => {
   it('filtra por categoria e por pedaço do nome do lugar, e soma por lugar', async () => {
@@ -47,6 +51,24 @@ describe('buscar_despesas', () => {
     });
     expect(noAtacado.dados).toMatchObject({ total: 'R$ 320,00', quantidade: 1 });
     expect(noAtacado.permitidos.has('320,00')).toBe(true);
+  });
+
+  it('numa nota dividida, o filtro de categoria pega só a parte daquela categoria', async () => {
+    await despesas.inserir({
+      descricao: 'Nota do mercado', estabelecimento: 'Mercado Exemplo', valor_centavos: 45000, data_compra: '2026-11-10',
+      forma_pagamento: 'pix', cartao: null, vencimento: null, pago: true, data_pagamento: '2026-11-10',
+      itens: [
+        { tipo: 'trabalho', categoria: 'Alimentos', valor_centavos: 30000 },
+        { tipo: 'trabalho', categoria: 'Bebidas', valor_centavos: 10000 },
+        { tipo: 'pessoal', categoria: 'Mercado da casa', valor_centavos: 5000 },
+      ],
+    });
+
+    const bebidas = await ferramentas.buscar_despesas({ mes: '2026-11', categoria: 'Bebidas' });
+    const todas = await ferramentas.buscar_despesas({ mes: '2026-11' });
+
+    expect(bebidas.dados).toMatchObject({ total: 'R$ 100,00', quantidade: 1 });
+    expect(todas.dados).toMatchObject({ total: 'R$ 450,00', quantidade: 1 }); // 3 itens, mas 1 compra
   });
 
   it.each([
@@ -76,6 +98,20 @@ describe('contas_a_pagar', () => {
 describe('resumo_do_mes', () => {
   it('usa o mês atual quando a IA não informa o mês', async () => {
     const { dados } = await ferramentas.resumo_do_mes({ mes: '' });
-    expect(dados).toMatchObject({ mes_em_andamento: true, resultado: 'lucro', valor_do_resultado: 'R$ 0,00' });
+    expect(dados).toMatchObject({ mes_em_andamento: true, resultado_do_comercio: 'lucro', valor_do_resultado: 'R$ 0,00' });
+  });
+
+  it('separa o resultado do comércio dos gastos pessoais e mostra o saldo', async () => {
+    await despesa({ categoria: 'Bebidas', valor_centavos: 30000 });
+    await despesa({ categoria: 'Moradia', tipo: 'pessoal', valor_centavos: 65000 });
+
+    const { dados, permitidos } = await ferramentas.resumo_do_mes({ mes: '2026-11' });
+
+    expect(dados).toMatchObject({
+      entrou: 'R$ 0,00', saiu_com_o_comercio: 'R$ 300,00', resultado_do_comercio: 'prejuízo', valor_do_resultado: 'R$ 300,00',
+      gastos_pessoais: 'R$ 650,00', saldo_do_mes: 'negativo em R$ 950,00',
+      saidas_do_comercio_por_categoria: { Bebidas: 'R$ 300,00' }, gastos_pessoais_por_categoria: { Moradia: 'R$ 650,00' },
+    });
+    expect(permitidos.has('950,00')).toBe(true);
   });
 });

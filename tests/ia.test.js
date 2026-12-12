@@ -1,12 +1,12 @@
 // Rotas de IA, com um provedor FALSO (os testes nunca dependem de um modelo de verdade).
 
 const request = require('supertest');
-const { criarApiLogada, criarAppDeTeste } = require('./ajuda');
+const { criarApiLogada, criarAppDeTeste, comItem } = require('./ajuda');
 const { criarProvedorFalso } = require('./provedorFalso');
 const { ErroDaIA } = require('../src/erros');
 
 const respostaDaIA = {
-  tipo: 'despesa', descricao: 'carne', categoria: 'Alimentos', estabelecimento: 'Frigorífico Exemplo',
+  tipo: 'despesa', descricao: 'carne', uso: 'trabalho', categoria: 'Alimentos', estabelecimento: 'Frigorífico Exemplo',
   valor: '340', forma_pagamento: 'pix', cartao: '', quando_comprou: '', data_compra: '',
   vencimento_dia: '', vencimento_data: '',
 };
@@ -20,7 +20,10 @@ describe('POST /ia/interpretar', () => {
     const despesas = await api.get('/despesas');
 
     expect(resposta.status).toBe(200);
-    expect(resposta.body.proposta).toMatchObject({ valor_centavos: 34000, categoria: 'Alimentos', forma_pagamento: 'pix' });
+    expect(resposta.body.proposta).toMatchObject({
+      valor_centavos: 34000, forma_pagamento: 'pix',
+      itens: [{ tipo: 'trabalho', categoria: 'Alimentos', valor_centavos: 34000 }],
+    });
     expect(resposta.body.avisos).toEqual([]);
     expect(despesas.body).toHaveLength(0);
   });
@@ -28,9 +31,9 @@ describe('POST /ia/interpretar', () => {
   it('manda para a IA a frase e os nomes já usados no sistema', async () => {
     const ia = criarProvedorFalso({ resposta: respostaDaIA });
     const api = await criarApiLogada({ ia });
-    await api.post('/despesas').send({
+    await api.post('/despesas').send(comItem({
       descricao: 'Gás', categoria: 'Gás', estabelecimento: 'Gás Exemplo', valor_centavos: 12500, forma_pagamento: 'pix',
-    });
+    }));
 
     await api.post('/ia/interpretar').send({ texto: '  gás 125 no pix  ' });
 
@@ -82,11 +85,13 @@ describe('GET /ia/status', () => {
 describe('GET /ia/resumo', () => {
   // Mês com R$ 1.000,00 de entrada e R$ 400,00 de saída (Alimentos): lucro de R$ 600,00.
   async function prepararMes(api) {
-    await api.put('/fechamentos/2026-11-10').send({ cartao_centavos: 60000, pix_centavos: 30000, dinheiro_centavos: 10000 });
-    await api.post('/despesas').send({
+    await api.put('/fechamentos/2026-11-10').send({
+      debito_centavos: 20000, credito_centavos: 40000, pix_centavos: 30000, dinheiro_centavos: 10000,
+    });
+    await api.post('/despesas').send(comItem({
       descricao: 'Carne', categoria: 'Alimentos', estabelecimento: 'Frigorífico Exemplo',
       valor_centavos: 40000, forma_pagamento: 'pix', data_compra: '2026-11-05',
-    });
+    }));
   }
 
   it('devolve o texto da IA quando todos os valores conferem', async () => {
@@ -100,7 +105,7 @@ describe('GET /ia/resumo', () => {
     expect(resposta.status).toBe(200);
     expect(resposta.body).toMatchObject({ mes: '2026-11', texto, fonte: 'ia' });
     // A IA recebe os números JÁ calculados e formatados pelo sistema.
-    expect(JSON.parse(ia.chamadas[0].mensagem)).toMatchObject({ entrou: 'R$ 1.000,00', saiu: 'R$ 400,00', valor_do_resultado: 'R$ 600,00' });
+    expect(JSON.parse(ia.chamadas[0].mensagem)).toMatchObject({ entrou: 'R$ 1.000,00', saiu_com_o_comercio: 'R$ 400,00', valor_do_resultado: 'R$ 600,00' });
   });
 
   it('descarta o texto da IA se ela inventar um valor, e usa o texto padrão', async () => {
@@ -125,7 +130,7 @@ describe('GET /ia/resumo', () => {
 
       expect(resposta.status).toBe(200);
       expect(resposta.body).toMatchObject({ fonte: 'padrao', motivo: 'ia_indisponivel' });
-      expect(resposta.body.texto).toMatch(/^Em novembro de 2026 entrou R\$ 1\.000,00 e saiu R\$ 400,00: lucro de R\$ 600,00\./);
+      expect(resposta.body.texto).toMatch(/^Em novembro de 2026 o comércio teve R\$ 1\.000,00 de receitas e R\$ 400,00 de despesas: lucro de R\$ 600,00\./);
     }
   });
 
@@ -151,9 +156,9 @@ describe('POST /ia/perguntar (agente)', () => {
 
   async function prepararDespesas(api) {
     const despesa = { estabelecimento: 'Distribuidora Exemplo', forma_pagamento: 'pix', data_compra: '2026-11-10' };
-    await api.post('/despesas').send({ ...despesa, descricao: 'Cerveja', categoria: 'Bebidas', valor_centavos: 214000 });
-    await api.post('/despesas').send({ ...despesa, descricao: 'Refrigerante', categoria: 'Bebidas', valor_centavos: 238000, data_compra: '2026-11-28' });
-    await api.post('/despesas').send({ ...despesa, descricao: 'Carne', categoria: 'Alimentos', valor_centavos: 50000, estabelecimento: 'Frigorífico Exemplo' });
+    await api.post('/despesas').send(comItem({ ...despesa, descricao: 'Cerveja', categoria: 'Bebidas', valor_centavos: 214000 }));
+    await api.post('/despesas').send(comItem({ ...despesa, descricao: 'Refrigerante', categoria: 'Bebidas', valor_centavos: 238000, data_compra: '2026-11-28' }));
+    await api.post('/despesas').send(comItem({ ...despesa, descricao: 'Carne', categoria: 'Alimentos', valor_centavos: 50000, estabelecimento: 'Frigorífico Exemplo' }));
   }
 
   it('consulta o banco pela ferramenta, responde e registra o que fez', async () => {
