@@ -1,12 +1,10 @@
-// fechamentosRepositorio.js: todo o SQL dos fechamentos de caixa (as receitas do dia).
+// fechamentosRepositorio.js: todo o SQL do caixa do dia (as receitas DIGITADAS: dinheiro e
+// Pix direto na conta). Débito, crédito e o Pix das máquinas ficam em vendas_maquininhas.
 
-// Acrescenta o total, que é calculado (não fica guardado no banco).
+// Acrescenta o total digitado, que é calculado (não fica guardado no banco).
 function paraObjeto(linha) {
   if (!linha) return null;
-  return {
-    ...linha,
-    total_centavos: linha.debito_centavos + linha.credito_centavos + linha.pix_centavos + linha.dinheiro_centavos,
-  };
+  return { ...linha, total_centavos: linha.dinheiro_centavos + linha.pix_conta_centavos };
 }
 
 function criarFechamentosRepositorio(db) {
@@ -15,22 +13,17 @@ function criarFechamentosRepositorio(db) {
     return paraObjeto(resultado.rows[0]);
   }
 
-  // "Upsert": cria o fechamento do dia ou, se já existir, atualiza os valores.
+  // "Upsert": cria o caixa do dia ou, se já existir, atualiza os valores.
   // ON CONFLICT(data) acontece quando a chave primária (a data) já existe.
   async function salvar(fechamento) {
     await db.execute({
-      sql: `INSERT INTO fechamentos (data, debito_centavos, credito_centavos, pix_centavos, dinheiro_centavos)
-            VALUES (?, ?, ?, ?, ?)
+      sql: `INSERT INTO fechamentos (data, dinheiro_centavos, pix_conta_centavos)
+            VALUES (?, ?, ?)
             ON CONFLICT(data) DO UPDATE SET
-              debito_centavos   = excluded.debito_centavos,
-              credito_centavos  = excluded.credito_centavos,
-              pix_centavos      = excluded.pix_centavos,
-              dinheiro_centavos = excluded.dinheiro_centavos,
-              atualizado_em     = datetime('now')`,
-      args: [
-        fechamento.data, fechamento.debito_centavos, fechamento.credito_centavos,
-        fechamento.pix_centavos, fechamento.dinheiro_centavos,
-      ],
+              dinheiro_centavos  = excluded.dinheiro_centavos,
+              pix_conta_centavos = excluded.pix_conta_centavos,
+              atualizado_em      = datetime('now')`,
+      args: [fechamento.data, fechamento.dinheiro_centavos, fechamento.pix_conta_centavos],
     });
     return buscarPorData(fechamento.data);
   }
@@ -45,14 +38,11 @@ function criarFechamentosRepositorio(db) {
     return resultado.rows.map(paraObjeto);
   }
 
-  // Soma as entradas do mês por forma de recebimento.
-  // COALESCE troca NULL por 0: num mês sem fechamentos, SUM devolve NULL.
+  // Soma do mês. COALESCE troca NULL por 0: num mês sem caixa, SUM devolve NULL.
   async function somarDoMes(mes) {
     const resultado = await db.execute({
-      sql: `SELECT COALESCE(SUM(debito_centavos), 0)   AS debito,
-                   COALESCE(SUM(credito_centavos), 0)  AS credito,
-                   COALESCE(SUM(pix_centavos), 0)      AS pix,
-                   COALESCE(SUM(dinheiro_centavos), 0) AS dinheiro
+      sql: `SELECT COALESCE(SUM(dinheiro_centavos), 0)  AS dinheiro,
+                   COALESCE(SUM(pix_conta_centavos), 0) AS pix_conta
             FROM fechamentos
             WHERE data LIKE ?`,
       args: [`${mes}-%`],

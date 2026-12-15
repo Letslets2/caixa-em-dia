@@ -12,6 +12,9 @@ const { criarRotasDespesas } = require('./rotas/despesas');
 const { criarFechamentosRepositorio } = require('./repositorios/fechamentosRepositorio');
 const { criarFechamentosServico } = require('./servicos/fechamentosServico');
 const { criarRotasFechamentos } = require('./rotas/fechamentos');
+const { criarVendasRepositorio } = require('./repositorios/vendasRepositorio');
+const { criarVendasServico } = require('./servicos/vendasServico');
+const { criarRotasVendas } = require('./rotas/vendas');
 const { criarResumoServico } = require('./servicos/resumoServico');
 const { criarRotasResumo } = require('./rotas/resumo');
 const { criarFaturasRepositorio } = require('./repositorios/faturasRepositorio');
@@ -55,7 +58,10 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
   // Permite que a API entenda requisições com corpo em JSON (ex.: ao cadastrar uma despesa).
-  app.use(express.json());
+  // Limite padrão de 100 KB. A importação de relatórios tem um limite maior, aplicado só
+  // na rota dela e depois do login (veja rotas/vendas.js).
+  const jsonPadrao = express.json();
+  app.use((req, res, next) => (req.path.startsWith('/vendas-maquininhas') ? next() : jsonPadrao(req, res, next)));
 
   // Rota de saúde: responde se a API está no ar.
   // Sistemas de monitoramento chamam essa rota de tempos em tempos.
@@ -75,10 +81,12 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
   const despesasRepositorio = criarDespesasRepositorio(db);
   const fechamentosRepositorio = criarFechamentosRepositorio(db);
   const faturasRepositorio = criarFaturasRepositorio(db);
+  const vendasRepositorio = criarVendasRepositorio(db);
 
   app.use('/despesas', criarRotasDespesas(criarDespesasServico(despesasRepositorio)));
   app.use('/fechamentos', criarRotasFechamentos(criarFechamentosServico(fechamentosRepositorio)));
-  const resumoServico = criarResumoServico({ despesasRepositorio, fechamentosRepositorio });
+  app.use('/vendas-maquininhas', criarRotasVendas(criarVendasServico(vendasRepositorio)));
+  const resumoServico = criarResumoServico({ despesasRepositorio, fechamentosRepositorio, vendasRepositorio });
 
   app.use('/resumo', criarRotasResumo(resumoServico));
   app.use('/faturas', criarRotasFaturas(criarFaturasServico(faturasRepositorio)));
@@ -112,6 +120,11 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
     // JSON mal formado no corpo da requisição (ex.: falta uma aspa).
     if (erro.type === 'entity.parse.failed') {
       return res.status(400).json({ erro: 'JSON inválido no corpo da requisição' });
+    }
+
+    // Corpo maior que o limite (ex.: arquivos grandes demais na importação).
+    if (erro.type === 'entity.too.large') {
+      return res.status(413).json({ erro: 'Envio grande demais. Mande menos arquivos de cada vez.' });
     }
 
     // Qualquer outro erro é inesperado: registra o detalhe no log do servidor

@@ -22,6 +22,10 @@ const TODAS_AS_CATEGORIAS = [...new Set([...CATEGORIAS.trabalho, ...CATEGORIAS.p
 // debito: sai da conta na hora. credito: entra na fatura do cartão. boleto: fica a pagar.
 const FORMAS_PAGAMENTO = ['dinheiro', 'pix', 'debito', 'credito', 'boleto'];
 
+// Maquininhas de cartão e as formas que vêm nos relatórios de vendas delas.
+const MAQUINAS = ['stone', 'getnet'];
+const FORMAS_MAQUININHA = ['debito', 'credito', 'pix', 'voucher'];
+
 // Monta a lista para o CHECK do SQL: 'Alimentos', 'Bebidas', ...
 // (Os valores são fixos, escritos aqui no código: nunca vêm do usuário.)
 const listaSql = (valores) => valores.map((v) => `'${v}'`).join(', ');
@@ -90,17 +94,39 @@ async function criarBanco(url) {
   `);
   await db.execute('CREATE INDEX IF NOT EXISTS idx_itens_despesa ON despesa_itens (despesa_id)');
 
-  // Receitas do dia (fechamento do caixa): uma linha por dia. A data é a chave primária, então
-  // o próprio banco impede dois fechamentos no mesmo dia. O total NÃO é guardado: é calculado
-  // (débito + crédito + Pix + dinheiro) para nunca ficar diferente da soma.
+  // Receitas DIGITADAS do dia: o dinheiro em espécie e o Pix que cai direto na conta (sem
+  // maquininha). Uma linha por dia: a data é a chave primária, então o banco impede dois
+  // caixas no mesmo dia. Débito, crédito e o Pix das máquinas vêm de vendas_maquininhas.
+  const colunasAntigas = (await db.execute('PRAGMA table_info(fechamentos)')).rows.map((c) => c.name);
+  if (colunasAntigas.includes('debito_centavos')) {
+    // Banco criado antes da importação das maquininhas. Melhor parar com uma mensagem clara
+    // do que somar receitas no formato errado.
+    throw new Error('O banco está no formato antigo do caixa (antes da importação das maquininhas). '
+      + 'Faça uma cópia do arquivo do banco e apague-o para o sistema criar um novo.');
+  }
   await db.execute(`
     CREATE TABLE IF NOT EXISTS fechamentos (
-      data               TEXT    PRIMARY KEY,
-      debito_centavos    INTEGER NOT NULL CHECK (debito_centavos >= 0),
-      credito_centavos   INTEGER NOT NULL CHECK (credito_centavos >= 0),
-      pix_centavos       INTEGER NOT NULL CHECK (pix_centavos >= 0),
-      dinheiro_centavos  INTEGER NOT NULL CHECK (dinheiro_centavos >= 0),
-      atualizado_em      TEXT    NOT NULL DEFAULT (datetime('now'))
+      data                TEXT    PRIMARY KEY,
+      dinheiro_centavos   INTEGER NOT NULL CHECK (dinheiro_centavos >= 0),
+      pix_conta_centavos  INTEGER NOT NULL CHECK (pix_conta_centavos >= 0),
+      atualizado_em       TEXT    NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
+  // Vendas das maquininhas, importadas dos relatórios (CSV) da Stone e da Getnet, já somadas
+  // por dia, máquina e forma. A chave (data, maquina, forma) faz a importação SUBSTITUIR os
+  // valores do dia: importar o mesmo relatório duas vezes não duplica a receita.
+  // O voucher (vale-refeição) fica separado aqui, mas soma junto com o crédito no resumo.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS vendas_maquininhas (
+      data            TEXT    NOT NULL,
+      maquina         TEXT    NOT NULL CHECK (maquina IN (${listaSql(MAQUINAS)})),
+      forma           TEXT    NOT NULL CHECK (forma IN (${listaSql(FORMAS_MAQUININHA)})),
+      quantidade      INTEGER NOT NULL CHECK (quantidade > 0),
+      bruto_centavos  INTEGER NOT NULL CHECK (bruto_centavos > 0),
+      taxa_centavos   INTEGER NOT NULL CHECK (taxa_centavos >= 0),
+      importado_em    TEXT    NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (data, maquina, forma)
     )
   `);
 
@@ -124,4 +150,6 @@ async function criarBanco(url) {
   return db;
 }
 
-module.exports = { criarBanco, TIPOS, CATEGORIAS, TODAS_AS_CATEGORIAS, FORMAS_PAGAMENTO };
+module.exports = {
+  criarBanco, TIPOS, CATEGORIAS, TODAS_AS_CATEGORIAS, FORMAS_PAGAMENTO, MAQUINAS, FORMAS_MAQUININHA,
+};

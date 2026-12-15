@@ -1,7 +1,7 @@
 // Rotas de IA, com um provedor FALSO (os testes nunca dependem de um modelo de verdade).
 
 const request = require('supertest');
-const { criarApiLogada, criarAppDeTeste, comItem } = require('./ajuda');
+const { criarApiLogada, criarAppDeTeste, comItem, relatorioStone } = require('./ajuda');
 const { criarProvedorFalso } = require('./provedorFalso');
 const { ErroDaIA } = require('../src/erros');
 
@@ -85,9 +85,10 @@ describe('GET /ia/status', () => {
 describe('GET /ia/resumo', () => {
   // Mês com R$ 1.000,00 de entrada e R$ 400,00 de saída (Alimentos): lucro de R$ 600,00.
   async function prepararMes(api) {
-    await api.put('/fechamentos/2026-11-10').send({
-      debito_centavos: 20000, credito_centavos: 40000, pix_centavos: 30000, dinheiro_centavos: 10000,
-    });
+    await api.post('/vendas-maquininhas').send(relatorioStone([
+      ['2026-11-10', 'debito', 20000], ['2026-11-10', 'credito', 40000], ['2026-11-10', 'pix', 30000],
+    ]));
+    await api.put('/fechamentos/2026-11-10').send({ dinheiro_centavos: 10000, pix_conta_centavos: 0 });
     await api.post('/despesas').send(comItem({
       descricao: 'Carne', categoria: 'Alimentos', estabelecimento: 'Frigorífico Exemplo',
       valor_centavos: 40000, forma_pagamento: 'pix', data_compra: '2026-11-05',

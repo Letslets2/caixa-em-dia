@@ -1,3 +1,6 @@
+// Caixa do dia: só o que é digitado (dinheiro e Pix direto na conta).
+// Débito, crédito e o Pix das maquininhas vêm da importação (tests/vendas.test.js).
+
 const { criarApiLogada } = require('./ajuda');
 
 let api;
@@ -6,30 +9,30 @@ beforeEach(async () => {
   api = await criarApiLogada();
 });
 
-const caixa = { debito_centavos: 50000, credito_centavos: 70000, pix_centavos: 45000, dinheiro_centavos: 20000 };
+const caixa = { dinheiro_centavos: 20000, pix_conta_centavos: 4500 };
 const salvarCaixa = (data, valores) => api.put(`/fechamentos/${data}`).send(valores);
 
 describe('PUT /fechamentos/:data', () => {
-  it('registra o caixa do dia com status 201 e calcula o total', async () => {
+  it('registra o caixa do dia com status 201 e calcula o total digitado', async () => {
     const resposta = await salvarCaixa('2026-11-30', caixa);
 
     expect(resposta.status).toBe(201);
-    expect(resposta.body).toMatchObject({ data: '2026-11-30', ...caixa, total_centavos: 185000 });
+    expect(resposta.body).toMatchObject({ data: '2026-11-30', ...caixa, total_centavos: 24500 });
   });
 
   it('corrige o caixa do mesmo dia com status 200, sem criar outro (idempotente)', async () => {
     await salvarCaixa('2026-11-30', caixa);
 
-    const correcao = await salvarCaixa('2026-11-30', { ...caixa, pix_centavos: 50000 });
+    const correcao = await salvarCaixa('2026-11-30', { ...caixa, pix_conta_centavos: 5000 });
     const lista = await api.get('/fechamentos?mes=2026-11');
 
     expect(correcao.status).toBe(200);
-    expect(correcao.body.total_centavos).toBe(190000);
+    expect(correcao.body.total_centavos).toBe(25000);
     expect(lista.body).toHaveLength(1);
   });
 
   it('aceita um dia com tudo zero', async () => {
-    const resposta = await salvarCaixa('2026-11-29', { debito_centavos: 0, credito_centavos: 0, pix_centavos: 0, dinheiro_centavos: 0 });
+    const resposta = await salvarCaixa('2026-11-29', { dinheiro_centavos: 0, pix_conta_centavos: 0 });
 
     expect(resposta.status).toBe(201);
     expect(resposta.body.total_centavos).toBe(0);
@@ -43,13 +46,13 @@ describe('PUT /fechamentos/:data', () => {
   });
 
   it('recusa data inválida e valores negativos ou faltando', async () => {
-    const resposta = await salvarCaixa('30-11-2026', { debito_centavos: -1, credito_centavos: 0, pix_centavos: 100 });
+    const resposta = await salvarCaixa('30-11-2026', { dinheiro_centavos: -1 });
 
     expect(resposta.status).toBe(400);
     expect(resposta.body.detalhes).toEqual([
       'data deve ser uma data válida no formato AAAA-MM-DD',
-      'debito_centavos deve ser um número inteiro maior ou igual a zero',
       'dinheiro_centavos deve ser um número inteiro maior ou igual a zero',
+      'pix_conta_centavos deve ser um número inteiro maior ou igual a zero',
     ]);
   });
 });

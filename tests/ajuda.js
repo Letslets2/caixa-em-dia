@@ -45,4 +45,19 @@ function comItem({ categoria, tipo = 'trabalho', ...dados }) {
   return { ...dados, itens: [{ tipo, categoria, valor_centavos: dados.valor_centavos }] };
 }
 
-module.exports = { criarAppDeTeste, criarApiLogada, comItem, SENHA_DE_TESTE, autenticacaoDeTeste };
+// Corpo para POST /vendas-maquininhas com um relatório da Stone FICTÍCIO e mínimo (só as
+// colunas que o leitor usa), sem taxa. Ex.: relatorioStone([['2026-11-10', 'debito', 40000]]).
+function relatorioStone(vendas) {
+  const reais = (c) => `${Math.floor(c / 100)},${String(c % 100).padStart(2, '0')}`;
+  const linhas = vendas.map(([data, forma, valor]) => {
+    const dataBr = data.split('-').reverse().join('/');
+    const nome = { debito: 'Debito', credito: 'Credito', pix: 'Pix QRcode', voucher: 'Voucher' }[forma];
+    return `${dataBr} 12:00;${nome};${reais(valor)};${reais(valor)};Aprovada`;
+  });
+  const csv = ['DATA DE CAPTURA;FORMA DE PAGAMENTO;VALOR BRUTO ATUALIZADO;VALOR LÍQUIDO;ÚLTIMO STATUS', ...linhas].join('\n');
+  return { arquivos: [{ nome: 'stone.csv', conteudo_base64: Buffer.from(csv, 'utf8').toString('base64') }] };
+}
+
+module.exports = {
+  criarAppDeTeste, criarApiLogada, comItem, relatorioStone, SENHA_DE_TESTE, autenticacaoDeTeste,
+};

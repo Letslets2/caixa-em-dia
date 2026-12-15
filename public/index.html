@@ -152,29 +152,21 @@
         <input id="caixa-data" type="date" required>
         <p class="dica" id="caixa-situacao"></p>
 
-        <label for="caixa-debito">Cartão de débito</label>
-        <div class="campo-dinheiro">
-          <span aria-hidden="true">R$</span>
-          <input id="caixa-debito" inputmode="decimal" placeholder="0,00" autocomplete="off">
-        </div>
-
-        <label for="caixa-credito">Cartão de crédito</label>
-        <div class="campo-dinheiro">
-          <span aria-hidden="true">R$</span>
-          <input id="caixa-credito" inputmode="decimal" placeholder="0,00" autocomplete="off">
-        </div>
-
-        <label for="caixa-pix">Pix</label>
-        <div class="campo-dinheiro">
-          <span aria-hidden="true">R$</span>
-          <input id="caixa-pix" inputmode="decimal" placeholder="0,00" autocomplete="off">
-        </div>
-
         <label for="caixa-dinheiro">Dinheiro</label>
         <div class="campo-dinheiro">
           <span aria-hidden="true">R$</span>
           <input id="caixa-dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off">
         </div>
+
+        <label for="caixa-pix-conta">Pix direto na conta (sem maquininha)</label>
+        <div class="campo-dinheiro">
+          <span aria-hidden="true">R$</span>
+          <input id="caixa-pix-conta" inputmode="decimal" placeholder="0,00" autocomplete="off">
+        </div>
+
+        <h3 class="subtitulo-caixa">Vendas das maquininhas</h3>
+        <p class="dica">Débito, crédito e Pix da Stone e da Getnet vêm dos relatórios importados.</p>
+        <ul class="lista-maquininhas" id="caixa-maquininhas"></ul>
 
         <div class="total-destaque" aria-live="polite">
           <span>Total do dia</span>

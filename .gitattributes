@@ -1,0 +1,3 @@
+# Relatórios de exemplo dos testes: guardar os bytes exatamente como estão
+# (codificação Latin-1/UTF-8 e quebras de linha fazem parte do que é testado).
+tests/arquivos/** -text

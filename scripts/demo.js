@@ -16,6 +16,7 @@ const { criarFaturasRepositorio } = require('../src/repositorios/faturasReposito
 const { criarFaturasServico } = require('../src/servicos/faturasServico');
 const { criarFechamentosRepositorio } = require('../src/repositorios/fechamentosRepositorio');
 const { criarFechamentosServico } = require('../src/servicos/fechamentosServico');
+const { criarVendasRepositorio } = require('../src/repositorios/vendasRepositorio');
 const { hoje, somarDias } = require('../src/utils/datas');
 
 const SENHA_DEMO = 'demonstracao';
@@ -31,16 +32,37 @@ async function preencherComDadosFicticios(db) {
   const faturas = criarFaturasServico(criarFaturasRepositorio(db));
   const fechamentos = criarFechamentosServico(criarFechamentosRepositorio(db));
 
-  // Receitas do dia: últimos 30 dias, fechado às segundas-feiras.
+  // Receitas: últimos 30 dias, fechado às segundas-feiras. Cartões e Pix pelas duas
+  // maquininhas (como se os relatórios tivessem sido importados, com as taxas de cada uma);
+  // dinheiro e, às vezes, um Pix direto na conta, digitados no caixa do dia.
+  const vendas = criarVendasRepositorio(db);
+  const porMaquina = { stone: [], getnet: [] };
+  const TAXAS = { debito: 0.012, credito: 0.03, pix: 0.007, voucher: 0 }; // fictícias
+  const venda = (data, forma, quantidade, bruto) => ({
+    data, forma, quantidade, bruto_centavos: bruto, taxa_centavos: Math.round(bruto * TAXAS[forma]),
+  });
   for (let n = 30; n >= 0; n--) {
     const data = diasAtras(n);
     if (new Date(`${data}T12:00:00`).getDay() === 1) continue;
+    porMaquina.stone.push(
+      venda(data, 'debito', 4 + (n % 5), variar(n + 1, 20000, 45000)),
+      venda(data, 'credito', 2 + (n % 3), variar(n + 2, 25000, 70000)),
+      venda(data, 'pix', 5 + (n % 4), variar(n + 3, 18000, 55000)),
+    );
+    porMaquina.getnet.push(
+      venda(data, 'debito', 2 + (n % 3), variar(n + 4, 10000, 25000)),
+      venda(data, 'credito', 1 + (n % 2), variar(n + 6, 12000, 40000)),
+      venda(data, 'pix', 2 + (n % 3), variar(n + 8, 8000, 30000)),
+    );
+    if (n % 10 === 3) porMaquina.getnet.push(venda(data, 'voucher', 1, 3500));
     await fechamentos.salvar(data, {
-      debito_centavos: variar(n + 1, 30000, 70000),
-      credito_centavos: variar(n + 2, 40000, 110000),
-      pix_centavos: variar(n + 3, 25000, 85000),
       dinheiro_centavos: variar(n + 5, 5000, 30000),
+      pix_conta_centavos: n % 4 === 0 ? variar(n + 7, 3000, 12000) : 0,
     });
+  }
+  const periodo = { inicio: diasAtras(30), fim: hoje() };
+  for (const [maquina, dias] of Object.entries(porMaquina)) {
+    await vendas.substituir({ maquina, formas: ['debito', 'credito', 'pix', 'voucher'], periodo, dias });
   }
 
   // Item de uma categoria só (o total inteiro nela).

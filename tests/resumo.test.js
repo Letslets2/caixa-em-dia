@@ -1,4 +1,4 @@
-const { criarApiLogada, comItem } = require('./ajuda');
+const { criarApiLogada, comItem, relatorioStone } = require('./ajuda');
 
 let api;
 
@@ -13,12 +13,17 @@ const despesa = (dados) => api.post('/despesas').send(comItem({
   cartao: 'Cartão 1',
   ...dados,
 }));
-const caixa = (data, valores) => api.put(`/fechamentos/${data}`).send(valores);
+// Receitas de um dia: cartões e Pix pela maquininha (importados) e dinheiro digitado no caixa.
+async function caixa(data, { debito = 0, credito = 0, pix = 0, dinheiro = 0 }) {
+  const vendas = [['debito', debito], ['credito', credito], ['pix', pix]].filter(([, valor]) => valor > 0);
+  if (vendas.length) await api.post('/vendas-maquininhas').send(relatorioStone(vendas.map(([forma, valor]) => [data, forma, valor])));
+  await api.put(`/fechamentos/${data}`).send({ dinheiro_centavos: dinheiro, pix_conta_centavos: 0 });
+}
 
 describe('GET /resumo', () => {
   it('calcula receitas por forma, despesas por tipo e categoria, lucro do comércio e saldo', async () => {
-    await caixa('2026-11-10', { debito_centavos: 40000, credito_centavos: 60000, pix_centavos: 50000, dinheiro_centavos: 10000 });
-    await caixa('2026-11-11', { debito_centavos: 30000, credito_centavos: 50000, pix_centavos: 0, dinheiro_centavos: 20000 });
+    await caixa('2026-11-10', { debito: 40000, credito: 60000, pix: 50000, dinheiro: 10000 });
+    await caixa('2026-11-11', { debito: 30000, credito: 50000, dinheiro: 20000 });
     await despesa({ categoria: 'Bebidas', valor_centavos: 60000, data_compra: '2026-11-05' });
     await despesa({ categoria: 'Bebidas', valor_centavos: 40000, data_compra: '2026-11-20' });
     await despesa({ categoria: 'Gás', valor_centavos: 12000, data_compra: '2026-11-08' });
@@ -31,6 +36,7 @@ describe('GET /resumo', () => {
       mes: '2026-11',
       entradas_centavos: 260000,
       entradas_por_forma: { debito: 70000, credito: 110000, pix: 50000, dinheiro: 30000 },
+      vendas_importadas_ate: '2026-11-11',
       saidas_centavos: 177000,
       saidas_por_tipo: { trabalho: 112000, pessoal: 65000 },
       saidas_por_categoria: { trabalho: { Bebidas: 100000, Gás: 12000 }, pessoal: { Moradia: 65000 } },
@@ -73,7 +79,7 @@ describe('GET /resumo', () => {
   });
 
   it('mostra lucro negativo (prejuízo) quando gasta mais do que entra', async () => {
-    await caixa('2026-11-10', { debito_centavos: 0, credito_centavos: 10000, pix_centavos: 0, dinheiro_centavos: 0 });
+    await caixa('2026-11-10', { credito: 10000 });
     await despesa({ categoria: 'Alimentos', valor_centavos: 30000, data_compra: '2026-11-10' });
 
     const resposta = await api.get('/resumo?mes=2026-11');

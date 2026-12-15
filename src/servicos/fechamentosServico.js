@@ -1,11 +1,13 @@
-// fechamentosServico.js: regras do fechamento de caixa do dia (as receitas: débito, crédito, Pix e dinheiro).
+// fechamentosServico.js: regras do caixa do dia. Aqui ficam só as receitas DIGITADAS:
+// o dinheiro em espécie e o Pix que cai direto na conta, sem passar pela maquininha.
+// Débito, crédito e o Pix das máquinas vêm da importação dos relatórios (vendasServico).
 
 const { ErroDeValidacao } = require('../erros');
 const { hoje, ehDataValida, mesAtual, ehMesValido } = require('../utils/datas');
 
-const CAMPOS_VALORES = ['debito_centavos', 'credito_centavos', 'pix_centavos', 'dinheiro_centavos'];
+const CAMPOS_VALORES = ['dinheiro_centavos', 'pix_conta_centavos'];
 
-// Confere a data e os quatro valores. Zero é permitido (ex.: dia sem nenhum Pix).
+// Confere a data e os dois valores. Zero é permitido (ex.: dia sem nenhum Pix direto).
 function validarFechamento(data, valores) {
   const erros = [];
 
@@ -36,10 +38,8 @@ function criarFechamentosServico(repositorio) {
     const existia = await repositorio.buscarPorData(data);
     const fechamento = await repositorio.salvar({
       data,
-      debito_centavos: valores.debito_centavos,
-      credito_centavos: valores.credito_centavos,
-      pix_centavos: valores.pix_centavos,
       dinheiro_centavos: valores.dinheiro_centavos,
+      pix_conta_centavos: valores.pix_conta_centavos,
     });
     return { fechamento, criado: !existia };
   }

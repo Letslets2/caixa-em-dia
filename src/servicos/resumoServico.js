@@ -1,6 +1,7 @@
 // resumoServico.js: o resumo financeiro do mês.
 //
-// Entradas (receitas) = soma dos fechamentos de caixa do mês (débito + crédito + Pix + dinheiro).
+// Entradas (receitas) = vendas importadas das maquininhas (débito, crédito com voucher, Pix)
+//                       + caixa digitado (dinheiro e Pix direto na conta).
 // Saídas (despesas)   = soma dos itens das despesas pela data da compra (regime de competência),
 //                       separadas em trabalho (comércio) e pessoal (casa).
 // Lucro (resultado do comércio) = entradas - saídas de trabalho. Pode ser negativo: prejuízo.
@@ -10,13 +11,20 @@
 const { ErroDeValidacao } = require('../erros');
 const { mesAtual, ehMesValido } = require('../utils/datas');
 
-function criarResumoServico({ despesasRepositorio, fechamentosRepositorio }) {
+function criarResumoServico({ despesasRepositorio, fechamentosRepositorio, vendasRepositorio }) {
   async function doMes(mes = mesAtual()) {
     if (!ehMesValido(mes)) {
       throw new ErroDeValidacao(['mes deve estar no formato AAAA-MM']);
     }
 
-    const entradas = await fechamentosRepositorio.somarDoMes(mes);
+    const caixa = await fechamentosRepositorio.somarDoMes(mes);
+    const maquininhas = await vendasRepositorio.somarDoMes(mes);
+    const entradas = {
+      debito: maquininhas.debito,
+      credito: maquininhas.credito,
+      pix: maquininhas.pix + caixa.pix_conta,
+      dinheiro: caixa.dinheiro,
+    };
     const linhas = await despesasRepositorio.somarPorCategoriaNoMes(mes);
 
     // { trabalho: { Alimentos: 30000, ... }, pessoal: { Moradia: 90000, ... } }, do maior para o menor.
@@ -36,6 +44,9 @@ function criarResumoServico({ despesasRepositorio, fechamentosRepositorio }) {
       entradas_por_forma: {
         debito: entradas.debito, credito: entradas.credito, pix: entradas.pix, dinheiro: entradas.dinheiro,
       },
+      // Último dia com vendas das maquininhas importadas (null se nada foi importado no mês):
+      // a tela avisa, porque sem importar o débito e o crédito ficam zerados.
+      vendas_importadas_ate: maquininhas.ultima_data,
       saidas_centavos,
       saidas_por_tipo,
       saidas_por_categoria,

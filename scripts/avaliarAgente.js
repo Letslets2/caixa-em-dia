@@ -10,6 +10,7 @@
 const { criarBanco } = require('../src/db');
 const { criarDespesasRepositorio } = require('../src/repositorios/despesasRepositorio');
 const { criarFechamentosRepositorio } = require('../src/repositorios/fechamentosRepositorio');
+const { criarVendasRepositorio } = require('../src/repositorios/vendasRepositorio');
 const { criarFaturasRepositorio } = require('../src/repositorios/faturasRepositorio');
 const { criarContasAPagarRepositorio } = require('../src/repositorios/contasAPagarRepositorio');
 const { criarResumoServico } = require('../src/servicos/resumoServico');
@@ -35,6 +36,18 @@ async function montarBanco() {
   const db = await criarBanco(':memory:');
   const despesas = criarDespesasRepositorio(db);
   const fechamentos = criarFechamentosRepositorio(db);
+  const vendas = criarVendasRepositorio(db);
+  // Receitas de um dia: cartões e Pix pela maquininha (Stone), dinheiro digitado no caixa.
+  const caixaDoDia = async (data, { debito, credito, pix, dinheiro }) => {
+    await vendas.substituir({
+      maquina: 'stone',
+      formas: ['debito', 'credito', 'pix'],
+      periodo: { inicio: data, fim: data },
+      dias: [['debito', debito], ['credito', credito], ['pix', pix]]
+        .map(([forma, bruto]) => ({ data, forma, quantidade: 1, bruto_centavos: bruto, taxa_centavos: 0 })),
+    });
+    await fechamentos.salvar({ data, dinheiro_centavos: dinheiro, pix_conta_centavos: 0 });
+  };
   const faturas = criarFaturasRepositorio(db);
 
   const paga = (descricao, categoria, estabelecimento, valor_centavos, data_compra, tipo = 'trabalho') => despesas.inserir({
@@ -54,23 +67,19 @@ async function montarBanco() {
   await paga('Verduras', 'Alimentos', 'Hortifruti Exemplo', 30000, `${MES_PASSADO}-12`);
   await paga('Botijão', 'Gás', 'Gás Exemplo', 12500, `${MES_PASSADO}-20`);
   await paga('Gasolina', 'Transporte e combustível', 'Posto Exemplo', 25000, `${MES_PASSADO}-21`, 'pessoal');
-  await fechamentos.salvar({
-    data: `${MES_PASSADO}-15`, debito_centavos: 500000, credito_centavos: 700000, pix_centavos: 600000, dinheiro_centavos: 200000,
-  });
+  await caixaDoDia(`${MES_PASSADO}-15`, { debito: 500000, credito: 700000, pix: 600000, dinheiro: 200000 });
 
   await paga('Compra da semana', 'Alimentos', 'Mercado Exemplo', 80850, `${ESTE_MES}-01`);
   await paga('Copos e guardanapos', 'Descartáveis', 'Atacado Exemplo', 32000, `${ESTE_MES}-01`);
   await paga('Água e suco', 'Bebidas', 'Distribuidora Exemplo', 45000, `${ESTE_MES}-01`);
-  await fechamentos.salvar({
-    data: `${ESTE_MES}-01`, debito_centavos: 40000, credito_centavos: 60000, pix_centavos: 80000, dinheiro_centavos: 20000,
-  });
+  await caixaDoDia(`${ESTE_MES}-01`, { debito: 40000, credito: 60000, pix: 80000, dinheiro: 20000 });
 
   await boleto('Carnes e frango', 'Alimentos', 'Frigorífico Exemplo', 145000, somarDias(HOJE, -2));
   await boleto('Cervejas', 'Bebidas', 'Distribuidora Exemplo', 98000, somarDias(HOJE, 3));
   await faturas.inserir({ cartao: 'Cartão Atacado', valor_centavos: 15800, vencimento: somarDias(HOJE, 5) });
 
   return criarFerramentas({
-    resumoServico: criarResumoServico({ despesasRepositorio: despesas, fechamentosRepositorio: fechamentos }),
+    resumoServico: criarResumoServico({ despesasRepositorio: despesas, fechamentosRepositorio: fechamentos, vendasRepositorio: vendas }),
     contasAPagarServico: criarContasAPagarServico(criarContasAPagarRepositorio(db)),
     despesasRepositorio: despesas,
   });

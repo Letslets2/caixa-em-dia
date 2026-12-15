@@ -729,21 +729,43 @@
 
   // ---------- Caixa do dia ----------
 
+  // Só o que é digitado. Débito, crédito e o Pix das máquinas vêm da importação.
   const CAMPOS_CAIXA = [
-    { id: 'caixa-debito', campo: 'debito_centavos', nome: 'Cartão de débito' },
-    { id: 'caixa-credito', campo: 'credito_centavos', nome: 'Cartão de crédito' },
-    { id: 'caixa-pix', campo: 'pix_centavos', nome: 'Pix' },
     { id: 'caixa-dinheiro', campo: 'dinheiro_centavos', nome: 'Dinheiro' },
+    { id: 'caixa-pix-conta', campo: 'pix_conta_centavos', nome: 'Pix direto na conta' },
   ];
+  const NOMES_MAQUINAS = { stone: 'Stone', getnet: 'Getnet' };
+  const NOMES_FORMAS_MAQUININHA = { debito: 'Débito', credito: 'Crédito', pix: 'Pix', voucher: 'Voucher' };
 
-  // Campo vazio vale zero (ex.: dia sem nenhum Pix).
+  // Total importado das maquininhas no dia aberto (somado ao digitado no "Total do dia").
+  let importadoNoDia = 0;
+
+  // Campo vazio vale zero (ex.: dia sem nenhum Pix direto).
   const valorDoCampo = (id) => ($(id).value.trim() === '' ? 0 : reaisParaCentavos($(id).value));
 
   function atualizarTotalCaixa() {
     const valores = CAMPOS_CAIXA.map(({ id }) => valorDoCampo(id));
     $('caixa-total').textContent = valores.includes(null)
       ? 'confira os valores'
-      : centavosParaReais(valores.reduce((soma, v) => soma + v, 0));
+      : centavosParaReais(valores.reduce((soma, v) => soma + v, importadoNoDia));
+  }
+
+  // Lista as vendas importadas do dia (ex.: "Stone · Débito (5 vendas)  R$ 320,00").
+  function mostrarMaquininhas(vendasDoDia) {
+    importadoNoDia = vendasDoDia.reduce((soma, v) => soma + v.bruto_centavos, 0);
+    if (vendasDoDia.length === 0) {
+      $('caixa-maquininhas').replaceChildren(criar('li', 'barras-vazio', 'Nenhuma venda importada neste dia.'));
+      return;
+    }
+    $('caixa-maquininhas').replaceChildren(...vendasDoDia.map((v) => {
+      const item = criar('li', 'item-maquininha');
+      const vendas = v.quantidade === 1 ? '1 venda' : `${v.quantidade} vendas`;
+      item.append(
+        criar('span', '', `${NOMES_MAQUINAS[v.maquina]} · ${NOMES_FORMAS_MAQUININHA[v.forma]} (${vendas})`),
+        criar('strong', '', centavosParaReais(v.bruto_centavos)),
+      );
+      return item;
+    }));
   }
 
   // Ao abrir a aba ou trocar o dia: se o dia já tem caixa, mostra os valores para corrigir.
@@ -755,7 +777,11 @@
 
     const data = campoData.value;
     try {
-      const { corpo } = await Api.chamar('GET', `/fechamentos?mes=${data.slice(0, 7)}`);
+      const [{ corpo }, { corpo: vendas }] = await Promise.all([
+        Api.chamar('GET', `/fechamentos?mes=${data.slice(0, 7)}`),
+        Api.chamar('GET', `/vendas-maquininhas?mes=${data.slice(0, 7)}`),
+      ]);
+      mostrarMaquininhas(vendas.filter((v) => v.data === data));
       const existente = corpo.find((f) => f.data === data);
       for (const { id, campo } of CAMPOS_CAIXA) {
         $(id).value = existente ? centavosParaCampo(existente[campo]) : '';
@@ -794,7 +820,7 @@
       try {
         const { status, corpo } = await Api.chamar('PUT', `/fechamentos/${data}`, valores);
         // 201 = criou agora; 200 = corrigiu um caixa que já existia.
-        mostrarAviso(`${status === 201 ? 'Caixa salvo' : 'Caixa corrigido'} ✓ Total: ${centavosParaReais(corpo.total_centavos)}`);
+        mostrarAviso(`${status === 201 ? 'Caixa salvo' : 'Caixa corrigido'} ✓ Digitado: ${centavosParaReais(corpo.total_centavos)}`);
         await carregarCaixa();
       } catch (erro) {
         mostrarErros($('erro-caixa'), problemasDoErro(erro));

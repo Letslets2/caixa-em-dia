@@ -3,6 +3,7 @@
 const { criarBanco } = require('../src/db');
 const { criarDespesasRepositorio } = require('../src/repositorios/despesasRepositorio');
 const { criarFechamentosRepositorio } = require('../src/repositorios/fechamentosRepositorio');
+const { criarVendasRepositorio } = require('../src/repositorios/vendasRepositorio');
 const { criarFaturasRepositorio } = require('../src/repositorios/faturasRepositorio');
 const { criarContasAPagarRepositorio } = require('../src/repositorios/contasAPagarRepositorio');
 const { criarResumoServico } = require('../src/servicos/resumoServico');
@@ -20,7 +21,9 @@ beforeEach(async () => {
   despesas = criarDespesasRepositorio(db);
   faturas = criarFaturasRepositorio(db);
   ferramentas = criarFerramentas({
-    resumoServico: criarResumoServico({ despesasRepositorio: despesas, fechamentosRepositorio: criarFechamentosRepositorio(db) }),
+    resumoServico: criarResumoServico({
+      despesasRepositorio: despesas, fechamentosRepositorio: criarFechamentosRepositorio(db), vendasRepositorio: criarVendasRepositorio(db),
+    }),
     contasAPagarServico: criarContasAPagarServico(criarContasAPagarRepositorio(db)),
     despesasRepositorio: despesas,
   });
