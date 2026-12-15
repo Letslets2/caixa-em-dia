@@ -16,6 +16,12 @@ function criarRotasIA(servico) {
     res.status(200).json(await servico.interpretarLancamento(req.body?.texto));
   });
 
+  // POST /ia/classificar-produtos { produtos: [{ numero, descricao }] } -> { sugestoes, metricas }
+  // Para os produtos da nota fiscal sem sugestão. Não salva nada.
+  router.post('/classificar-produtos', async (req, res) => {
+    res.status(200).json(await servico.classificarProdutos(req.body?.produtos));
+  });
+
   // GET /ia/resumo?mes=AAAA-MM -> { mes, texto, fonte: 'ia' | 'padrao', motivo?, metricas? }
   // Os números são calculados pelo sistema; a IA só escreve o texto, que é conferido.
   router.get('/resumo', async (req, res) => {

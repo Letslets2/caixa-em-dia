@@ -473,12 +473,15 @@
   // ---------- IA: preencher o formulário a partir de uma frase ----------
 
   // Só mostra o cartão da IA se ela estiver ligada (o sistema funciona sem ela).
+  let iaLigada = false;
   async function verificarIA() {
     try {
       const { corpo } = await Api.chamar('GET', '/ia/status');
       $('bloco-ia').hidden = !corpo.disponivel;
       $('botao-aba-perguntar').hidden = !corpo.disponivel;
+      iaLigada = corpo.disponivel;
     } catch {
+      iaLigada = false;
       $('bloco-ia').hidden = true;
       $('botao-aba-perguntar').hidden = true;
     }
@@ -727,6 +730,168 @@
         carregarSugestoes();
       } catch (erro) {
         mostrarErros($('erro-fatura'), problemasDoErro(erro));
+      }
+    });
+  });
+
+  // ---------- Nota do mercado ----------
+
+  // A nota lida na prévia (com os produtos) e o arquivo, que é enviado de novo ao salvar:
+  // os valores sempre saem do arquivo, a tela só manda as escolhas de categoria.
+  let notaAtual = null;
+  let arquivoDaNota = null;
+  const ORIGENS = { memoria: 'lembrado', ncm: 'pelo código do produto', ia: 'sugerido pela IA' };
+
+  criarChips($('nota-formas'), 'nota_forma', FORMAS_PAGAMENTO);
+  $('nota-formas').addEventListener('change', () => {
+    const forma = escolhido($('form-nota'), 'nota_forma');
+    $('nota-grupo-cartao').hidden = forma !== 'credito';
+    $('nota-grupo-vencimento').hidden = forma !== 'boleto';
+  });
+
+  function limparNota() {
+    notaAtual = null;
+    arquivoDaNota = null;
+    $('form-nota').reset();
+    $('nota-revisao').hidden = true;
+    $('nota-situacao').textContent = '';
+    mostrarErros($('erro-nota'), []);
+  }
+
+  // Soma os produtos por categoria (só para mostrar; quem calcula ao salvar é o servidor).
+  function atualizarResumoDaNota() {
+    const somas = new Map();
+    let semCategoria = 0;
+    for (const item of notaAtual.itens) {
+      if (!item.categoria) { semCategoria += 1; continue; }
+      const nome = `${item.categoria}${item.tipo === 'pessoal' ? ' (pessoal)' : ''}`;
+      somas.set(nome, (somas.get(nome) ?? 0) + item.valor_centavos);
+    }
+    const linhas = [...somas].sort((a, b) => b[1] - a[1]).map(([nome, valor]) => {
+      const li = criar('li', 'item-maquininha');
+      li.append(criar('span', '', nome), criar('strong', '', centavosParaReais(valor)));
+      return li;
+    });
+    if (semCategoria) linhas.push(criar('li', 'nota-pendente', `${semCategoria} produto(s) sem categoria`));
+    $('nota-resumo').replaceChildren(...linhas);
+
+    const botaoIA = $('nota-botao-ia');
+    botaoIA.hidden = !iaLigada || semCategoria === 0;
+    botaoIA.textContent = `✨ Sugerir com IA a categoria dos ${semCategoria} sem categoria`;
+  }
+
+  function linhaDoProduto(item) {
+    const li = criar('li', 'produto-linha');
+    const texto = criar('div', 'produto-texto');
+    texto.append(
+      criar('span', 'produto-descricao', `${item.numero}. ${item.descricao}`),
+      criar('span', 'dica', `${centavosParaReais(item.valor_centavos)}${item.origem ? ` · ${ORIGENS[item.origem]}` : ''}`),
+    );
+    const select = criarSeletorCategoria();
+    select.setAttribute('aria-label', `Categoria de ${item.descricao}`);
+    select.value = item.categoria ? `${item.tipo}|${item.categoria}` : '';
+    select.addEventListener('change', () => {
+      const [tipo, categoria] = select.value ? select.value.split('|') : [null, null];
+      Object.assign(item, { tipo, categoria, origem: null });
+      atualizarResumoDaNota();
+    });
+    li.append(texto, select);
+    return li;
+  }
+
+  function mostrarNota(nota) {
+    notaAtual = nota;
+    $('nota-cabecalho').textContent = `${nota.estabelecimento} · ${dataParaBr(nota.data_compra)} · `
+      + `${centavosParaReais(nota.total_centavos)} · ${nota.itens.length} produtos`;
+    $('nota-duplicada').hidden = !nota.ja_importada;
+    $('nota-duplicada').textContent = nota.ja_importada
+      ? `Esta nota já foi importada (compra de ${dataParaBr(nota.ja_importada.data_compra)}). Salvar de novo não é permitido.`
+      : '';
+    $('nota-estabelecimento').value = nota.estabelecimento;
+    $('nota-pagamentos').textContent = `Na nota: ${nota.pagamentos
+      .map((p) => `${p.meio.replace(/^\d+\s*-\s*/, '')} ${p.valor_centavos === null ? '' : centavosParaReais(p.valor_centavos)}`)
+      .join(' + ')}`;
+    const opcao = $('nota-formas').querySelector(`input[value="${nota.forma_sugerida}"]`);
+    if (opcao) opcao.checked = true;
+    $('nota-formas').dispatchEvent(new Event('change'));
+    $('nota-produtos').replaceChildren(...nota.itens.map(linhaDoProduto));
+    atualizarResumoDaNota();
+    $('nota-revisao').hidden = false;
+  }
+
+  $('nota-arquivo').addEventListener('change', async (evento) => {
+    const [arquivo] = evento.target.files;
+    $('nota-revisao').hidden = true;
+    mostrarErros($('erro-nota'), []);
+    if (!arquivo) return;
+
+    $('nota-situacao').textContent = 'Lendo a nota…';
+    try {
+      arquivoDaNota = { nome: arquivo.name, conteudo_base64: paraBase64(await arquivo.arrayBuffer()) };
+      const { corpo } = await Api.chamar('POST', '/notas/previa', { arquivo: arquivoDaNota });
+      $('nota-situacao').textContent = '';
+      mostrarNota(corpo);
+    } catch (erro) {
+      arquivoDaNota = null;
+      $('nota-situacao').textContent = '';
+      mostrarErros($('erro-nota'), problemasDoErro(erro));
+    }
+  });
+
+  // A IA só sugere para os produtos sem categoria; a pessoa ainda confere antes de salvar.
+  $('nota-botao-ia').addEventListener('click', async () => {
+    const pendentes = notaAtual.itens.filter((i) => !i.categoria).slice(0, 40);
+    const botao = $('nota-botao-ia');
+    botao.disabled = true;
+    $('nota-situacao').textContent = `A IA está classificando ${pendentes.length} produto(s)… (pode levar até 1 minuto)`;
+    try {
+      const { corpo } = await Api.chamar('POST', '/ia/classificar-produtos', {
+        produtos: pendentes.map(({ numero, descricao }) => ({ numero, descricao })),
+      });
+      for (const { numero, tipo, categoria } of corpo.sugestoes) {
+        Object.assign(notaAtual.itens.find((i) => i.numero === numero), { tipo, categoria, origem: 'ia' });
+      }
+      $('nota-produtos').replaceChildren(...notaAtual.itens.map(linhaDoProduto));
+      atualizarResumoDaNota();
+      $('nota-situacao').textContent = `A IA sugeriu ${corpo.sugestoes.length} de ${pendentes.length}. Confira antes de salvar.`;
+    } catch (erro) {
+      $('nota-situacao').textContent = '';
+      mostrarErros($('erro-nota'), problemasDoErro(erro));
+    } finally {
+      botao.disabled = false;
+    }
+  });
+
+  $('nota-cancelar').addEventListener('click', limparNota);
+
+  $('form-nota').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    if (!notaAtual || !arquivoDaNota) return;
+    const forma = escolhido($('form-nota'), 'nota_forma');
+    const problemas = [];
+    const semCategoria = notaAtual.itens.filter((i) => !i.categoria).length;
+    if (semCategoria) problemas.push(`Escolha a categoria de ${semCategoria} produto(s)`);
+    if (!forma) problemas.push('Escolha como pagou');
+    if (forma === 'credito' && !$('nota-cartao').value.trim()) problemas.push('Diga qual cartão de crédito');
+    if (forma === 'boleto' && !$('nota-vencimento').value) problemas.push('Escolha o vencimento do boleto');
+    mostrarErros($('erro-nota'), problemas);
+    if (problemas.length) return;
+
+    await enquantoSalva(evento.target, async () => {
+      try {
+        const { corpo } = await Api.chamar('POST', '/notas', {
+          arquivo: arquivoDaNota,
+          classificacao: notaAtual.itens.map(({ numero, tipo, categoria }) => ({ numero, tipo, categoria })),
+          estabelecimento: $('nota-estabelecimento').value,
+          forma_pagamento: forma,
+          cartao: forma === 'credito' ? $('nota-cartao').value : undefined,
+          vencimento: forma === 'boleto' ? $('nota-vencimento').value : undefined,
+        });
+        mostrarAviso(`Nota salva ✓ ${centavosParaReais(corpo.valor_centavos)} em ${corpo.itens.length} categoria(s)`);
+        limparNota();
+        carregarSugestoes();
+      } catch (erro) {
+        mostrarErros($('erro-nota'), problemasDoErro(erro));
       }
     });
   });

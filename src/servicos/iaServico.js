@@ -7,6 +7,9 @@ const { ESQUEMA_LANCAMENTO, montarPromptLancamento, normalizarLancamento } = req
 const { ESQUEMA_RESUMO, PROMPT_RESUMO, temDados, montarFatos, conferirTexto, textoPadrao } = require('../ia/resumoMes');
 const { somarMeses } = require('../../public/js/formatos');
 const { executarAgente } = require('../ia/agente');
+const {
+  ESQUEMA_CLASSIFICACAO, PROMPT_CLASSIFICACAO, normalizarClassificacao, MAXIMO_PRODUTOS,
+} = require('../ia/classificarProdutos');
 const { criarFerramentas } = require('../ia/ferramentas');
 
 const TAMANHO_MAXIMO_FRASE = 500;
@@ -58,6 +61,30 @@ function criarIAServico({
     if (process.env.NODE_ENV !== 'test') console.info(`[ia] interpretar: ${metricas.modelo}, ${metricas.duracao_ms} ms, ${metricas.tokens_gerados} tokens`);
 
     return { ...normalizarLancamento(dados, dataHoje, texto), metricas };
+  }
+
+  // Produtos da nota fiscal que a memória e o NCM não classificaram: [{ numero, descricao }].
+  // Devolve só sugestões conferidas; a pessoa revisa na tela antes de salvar.
+  async function classificarProdutos(produtos) {
+    if (!Array.isArray(produtos) || produtos.length === 0) {
+      throw new ErroDeValidacao(['produtos deve ter pelo menos um produto']);
+    }
+    if (produtos.length > MAXIMO_PRODUTOS) {
+      throw new ErroDeValidacao([`envie no máximo ${MAXIMO_PRODUTOS} produtos de cada vez`]);
+    }
+    const lista = produtos.map((p) => ({ numero: p?.numero, descricao: String(p?.descricao ?? '').slice(0, 120) }));
+    if (lista.some((p) => !Number.isInteger(p.numero) || !p.descricao.trim())) {
+      throw new ErroDeValidacao(['cada produto precisa de numero (inteiro) e descricao']);
+    }
+    exigirProvedor();
+
+    const { dados, metricas } = await provedor.gerarJSON({
+      sistema: PROMPT_CLASSIFICACAO,
+      mensagem: JSON.stringify(lista),
+      esquema: ESQUEMA_CLASSIFICACAO,
+    });
+    if (process.env.NODE_ENV !== 'test') console.info(`[ia] classificar ${lista.length} produtos: ${metricas.modelo}, ${metricas.duracao_ms} ms`);
+    return { sugestoes: normalizarClassificacao(dados, lista.map((p) => p.numero)), metricas };
   }
 
   // "Explicar o mês": o código calcula os fatos, a IA escreve e o código confere o texto.
@@ -138,7 +165,7 @@ function criarIAServico({
     return registrosRepositorio.listarRecentes(numero);
   }
 
-  return { status, interpretarLancamento, explicarMes, perguntar, registros };
+  return { status, interpretarLancamento, classificarProdutos, explicarMes, perguntar, registros };
 }
 
 module.exports = { criarIAServico };

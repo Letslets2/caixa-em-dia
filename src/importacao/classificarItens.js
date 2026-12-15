@@ -8,9 +8,10 @@
 // casa a pessoa muda na revisão, e a memória guarda a escolha para a próxima nota.
 
 // Prefixos do NCM -> categoria do comércio. Os mais específicos vêm primeiro.
+// 3401 (sabões) fica de fora de propósito: inclui sabonete, que costuma ser da casa.
 const REGRAS_NCM = [
   { categoria: 'Bebidas', prefixos: ['2201', '2202', '2203', '2204', '2205', '2206', '2208', '2009'] },
-  { categoria: 'Limpeza', prefixos: ['3401', '3402', '3405', '3808', '2828'] },
+  { categoria: 'Limpeza', prefixos: ['3402', '3405', '3808', '2828'] },
   { categoria: 'Descartáveis', prefixos: ['4818', '4819', '4823', '3923', '3924', '7607'] },
   { categoria: 'Gás', prefixos: ['2711'] },
 ];

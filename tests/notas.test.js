@@ -120,3 +120,30 @@ describe('POST /notas', () => {
     expect(resposta.status).toBe(401);
   });
 });
+
+describe('POST /ia/classificar-produtos', () => {
+  const { criarProvedorFalso } = require('./provedorFalso');
+  const produtos = [{ numero: 6, descricao: 'VASSOURA PELO' }, { numero: 7, descricao: 'SABONETE 90G' }];
+
+  it('devolve só as sugestões conferidas e manda à IA só número e descrição', async () => {
+    const ia = criarProvedorFalso({ resposta: { produtos: [
+      { numero: 6, uso: 'trabalho', categoria: 'Limpeza' },
+      { numero: 7, uso: 'pessoal', categoria: 'Inventada' },
+    ] } });
+    const apiComIA = await criarApiLogada({ ia });
+
+    const resposta = await apiComIA.post('/ia/classificar-produtos').send({ produtos });
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.body.sugestoes).toEqual([{ numero: 6, tipo: 'trabalho', categoria: 'Limpeza' }]);
+    expect(JSON.parse(ia.chamadas[0].mensagem)).toEqual(produtos);
+  });
+
+  it('valida a lista e responde 503 sem IA', async () => {
+    const vazia = await criarApiLogada({ ia: criarProvedorFalso() });
+    expect((await vazia.post('/ia/classificar-produtos').send({ produtos: [] })).status).toBe(400);
+
+    const semIA = await api.post('/ia/classificar-produtos').send({ produtos });
+    expect(semIA.status).toBe(503);
+  });
+});

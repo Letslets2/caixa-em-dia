@@ -74,6 +74,7 @@
       <div class="alternador" role="group" aria-label="O que lançar">
         <button type="button" class="alternador-botao" data-form="form-despesa" aria-pressed="true">Despesa</button>
         <button type="button" class="alternador-botao" data-form="form-fatura" aria-pressed="false">Fatura do cartão</button>
+        <button type="button" class="alternador-botao" data-form="form-nota" aria-pressed="false">Nota do mercado</button>
       </div>
 
       <form id="form-despesa" class="cartao" novalidate>
@@ -138,6 +139,48 @@
 
         <ul class="erro" id="erro-fatura" hidden></ul>
         <button type="submit" class="botao-principal">Salvar fatura</button>
+      </form>
+
+      <!-- Nota do mercado: lê a página da nota (HTML), sugere a categoria de cada produto e a pessoa revisa. -->
+      <form id="form-nota" class="cartao" novalidate hidden>
+        <label for="nota-arquivo">Página da nota fiscal (HTML)</label>
+        <p class="dica">Abra a nota pelo QR code do cupom, salve com Ctrl + S ("Página da Web, somente HTML") e escolha o arquivo aqui.</p>
+        <input id="nota-arquivo" type="file" accept=".html,.htm,text/html">
+        <p class="ia-situacao" id="nota-situacao" aria-live="polite"></p>
+        <ul class="erro" id="erro-nota" hidden></ul>
+
+        <div id="nota-revisao" hidden>
+          <p class="nota-cabecalho" id="nota-cabecalho"></p>
+          <p class="aviso-duplicada" id="nota-duplicada" hidden></p>
+
+          <label for="nota-estabelecimento">Onde comprou</label>
+          <input id="nota-estabelecimento" list="lista-estabelecimentos" maxlength="200">
+
+          <fieldset class="chips" id="nota-formas">
+            <legend>Como pagou</legend>
+          </fieldset>
+          <p class="dica" id="nota-pagamentos"></p>
+
+          <div id="nota-grupo-cartao" class="grupo-condicional" hidden>
+            <label for="nota-cartao">Qual cartão de crédito</label>
+            <input id="nota-cartao" list="lista-cartoes" maxlength="200">
+          </div>
+          <div id="nota-grupo-vencimento" class="grupo-condicional" hidden>
+            <label for="nota-vencimento">Vencimento do boleto</label>
+            <input id="nota-vencimento" type="date">
+          </div>
+
+          <h3 class="subtitulo-caixa">Divisão por categoria</h3>
+          <ul class="lista-maquininhas" id="nota-resumo" aria-live="polite"></ul>
+          <button type="button" id="nota-botao-ia" class="botao-ia" hidden></button>
+
+          <h3 class="subtitulo-caixa">Produtos</h3>
+          <p class="dica">Confira a categoria de cada produto. O que você mudar, o sistema lembra na próxima nota.</p>
+          <ul class="lista-produtos" id="nota-produtos"></ul>
+
+          <button type="submit" class="botao-principal">Salvar nota</button>
+          <button type="button" class="botao-link" id="nota-cancelar">Cancelar</button>
+        </div>
       </form>
 
       <datalist id="lista-cartoes"></datalist>

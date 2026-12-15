@@ -72,7 +72,7 @@ describe('classificação', () => {
   it.each([
     ['22021000', 'Bebidas'], ['22011000', 'Bebidas'], ['34022000', 'Limpeza'], ['28289011', 'Limpeza'],
     ['48183000', 'Descartáveis'], ['39241000', 'Descartáveis'], ['02013000', 'Alimentos'], ['19021900', 'Alimentos'],
-    ['96031000', null], ['', null],
+    ['34011190', null], ['96031000', null], ['', null], // 3401: sabonete costuma ser da casa
   ])('NCM %s -> %s', (ncm, categoria) => {
     expect(categoriaPeloNcm(ncm)).toBe(categoria);
   });

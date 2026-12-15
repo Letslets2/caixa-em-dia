@@ -719,3 +719,18 @@ textarea:focus { outline: none; border-color: var(--madeira); box-shadow: 0 0 0 
 .lista-previa { list-style: none; margin: 0 0 1rem; padding: 0; }
 .item-previa { padding: 0.6rem 0; border-bottom: 1px solid #e5e0d8; }
 .item-previa p { margin: 0.2rem 0 0; }
+
+/* Nota do mercado: revisão dos produtos */
+#nota-arquivo { margin: 0.25rem 0 0.75rem; }
+.nota-cabecalho { font-weight: 700; margin: 0.5rem 0; }
+.aviso-duplicada { color: #8a3b12; font-weight: 600; }
+.nota-pendente { padding: 0.4rem 0; color: #8a3b12; font-weight: 600; }
+.lista-produtos { list-style: none; margin: 0 0 1rem; padding: 0; }
+.produto-linha {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0.5rem 0; border-bottom: 1px solid #e5e0d8;
+}
+.produto-texto { display: flex; flex-direction: column; min-width: 0; }
+.produto-descricao { overflow-wrap: anywhere; }
+.produto-linha select { max-width: 55%; }
+#nota-botao-ia { margin: 0.5rem 0; }
