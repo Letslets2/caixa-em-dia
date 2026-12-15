@@ -8,6 +8,7 @@
 const { ErroDeValidacao } = require('../erros');
 const { mesAtual, ehMesValido } = require('../utils/datas');
 const { lerRelatorioDeVendas } = require('../importacao/vendasMaquininhas');
+const { lerArquivoEnviado } = require('../utils/arquivos');
 
 const MAXIMO_DE_ARQUIVOS = 10;
 const TAMANHO_MAXIMO = 2 * 1024 * 1024; // 2 MB por arquivo (um mês de vendas tem uns 80 KB)
@@ -21,17 +22,8 @@ function validarArquivos(arquivos) {
     throw new ErroDeValidacao([`envie no máximo ${MAXIMO_DE_ARQUIVOS} arquivos de uma vez`]);
   }
 
-  const erros = [];
-  const lidos = arquivos.map((arquivo, i) => {
-    const nome = typeof arquivo?.nome === 'string' && arquivo.nome.trim() ? arquivo.nome.trim().slice(0, 200) : `arquivo ${i + 1}`;
-    if (typeof arquivo?.conteudo_base64 !== 'string' || arquivo.conteudo_base64 === '') {
-      erros.push(`${nome}: conteúdo vazio`);
-      return null;
-    }
-    const bytes = Buffer.from(arquivo.conteudo_base64, 'base64');
-    if (bytes.length > TAMANHO_MAXIMO) erros.push(`${nome}: arquivo maior que 2 MB`);
-    return { nome, bytes };
-  });
+  const lidos = arquivos.map((arquivo, i) => lerArquivoEnviado(arquivo, i + 1, TAMANHO_MAXIMO));
+  const erros = lidos.filter((l) => l.erro).map((l) => l.erro);
   if (erros.length > 0) throw new ErroDeValidacao(erros);
   return lidos;
 }

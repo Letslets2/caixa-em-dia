@@ -35,6 +35,12 @@ function criarDespesasRepositorio(db) {
     return linhas.map((linha) => paraObjeto(linha, grupos[linha.id] ?? []));
   }
 
+  // A despesa criada a partir de uma nota fiscal (pela chave de acesso), ou null.
+  async function buscarPorChaveNota(chave) {
+    const resultado = await db.execute({ sql: 'SELECT id FROM despesas WHERE chave_nota = ?', args: [chave] });
+    return resultado.rows[0] ? buscarPorId(resultado.rows[0].id) : null;
+  }
+
   async function buscarPorId(id) {
     const resultado = await db.execute({ sql: 'SELECT * FROM despesas WHERE id = ?', args: [id] });
     const [despesa] = await comItens(resultado.rows);
@@ -50,11 +56,12 @@ function criarDespesasRepositorio(db) {
       {
         sql: `INSERT INTO despesas
                 (descricao, estabelecimento, valor_centavos, data_compra,
-                 forma_pagamento, cartao, vencimento, pago, data_pagamento)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 forma_pagamento, cartao, vencimento, pago, data_pagamento, chave_nota)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           despesa.descricao, despesa.estabelecimento, despesa.valor_centavos, despesa.data_compra,
           despesa.forma_pagamento, despesa.cartao, despesa.vencimento, despesa.pago ? 1 : 0, despesa.data_pagamento,
+          despesa.chave_nota ?? null,
         ],
       },
       ...despesa.itens.map((item) => ({
@@ -137,7 +144,7 @@ function criarDespesasRepositorio(db) {
     return resultado.rows;
   }
 
-  return { buscarPorId, inserir, listar, marcarComoPaga, apagar, somarPorCategoriaNoMes, buscarItensNoMes };
+  return { buscarPorId, buscarPorChaveNota, inserir, listar, marcarComoPaga, apagar, somarPorCategoriaNoMes, buscarItensNoMes };
 }
 
 module.exports = { criarDespesasRepositorio };

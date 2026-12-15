@@ -89,6 +89,11 @@ function validarDespesa(dados) {
     erros.push('vencimento é obrigatório para boleto, no formato AAAA-MM-DD');
   }
 
+  // Só vem quando a despesa nasce de uma nota fiscal importada.
+  if (dados.chave_nota !== undefined && !/^\d{44}$/.test(dados.chave_nota)) {
+    erros.push('chave_nota deve ter os 44 números da chave de acesso da nota');
+  }
+
   return erros;
 }
 
@@ -115,6 +120,7 @@ function criarDespesasServico(repositorio) {
       pago: !ehBoleto,
       data_pagamento: ehBoleto ? null : data_compra,
       itens: dados.itens.map(({ tipo, categoria, valor_centavos }) => ({ tipo, categoria, valor_centavos })),
+      chave_nota: dados.chave_nota ?? null,
     });
   }
 

@@ -61,6 +61,7 @@ async function criarBanco(url) {
 
   // Despesa = UM pagamento (a nota do mercado, o boleto, o Pix). O total é a soma dos itens.
   // fatura_id: a fatura em que a compra no crédito foi conferida (usado na conferência de faturas).
+  // chave_nota: a chave de acesso da nota fiscal importada (44 dígitos), para não importar duas vezes.
   await db.execute(`
     CREATE TABLE IF NOT EXISTS despesas (
       id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -74,6 +75,7 @@ async function criarBanco(url) {
       pago             INTEGER NOT NULL DEFAULT 0 CHECK (pago IN (0, 1)),
       data_pagamento   TEXT,
       fatura_id        INTEGER REFERENCES faturas(id) ON DELETE SET NULL,
+      chave_nota       TEXT,
       criado_em        TEXT    NOT NULL DEFAULT (datetime('now'))
     )
   `);
@@ -96,6 +98,30 @@ async function criarBanco(url) {
     )
   `);
   await db.execute('CREATE INDEX IF NOT EXISTS idx_itens_despesa ON despesa_itens (despesa_id)');
+
+  // Bancos criados antes da importação de notas não têm a coluna: acrescenta (sem perder dados).
+  const colunasDespesas = (await db.execute('PRAGMA table_info(despesas)')).rows.map((c) => c.name);
+  if (!colunasDespesas.includes('chave_nota')) {
+    await db.execute('ALTER TABLE despesas ADD COLUMN chave_nota TEXT');
+  }
+  // UNIQUE: o próprio banco impede a mesma nota duas vezes (despesas sem nota ficam com NULL,
+  // e o SQLite permite vários NULL num índice único).
+  await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_despesas_chave_nota ON despesas (chave_nota)');
+
+  // Memória de categorias: como cada produto foi classificado da última vez.
+  // chave: "ean:7894321722016" (código de barras) ou "desc:CEBOLA NAC KG" (sem código).
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS memoria_categorias (
+      chave          TEXT PRIMARY KEY,
+      tipo           TEXT NOT NULL CHECK (tipo IN (${listaSql(TIPOS)})),
+      categoria      TEXT NOT NULL,
+      atualizado_em  TEXT NOT NULL DEFAULT (datetime('now')),
+      CHECK (
+        (tipo = 'trabalho' AND categoria IN (${listaSql(CATEGORIAS.trabalho)}))
+        OR (tipo = 'pessoal' AND categoria IN (${listaSql(CATEGORIAS.pessoal)}))
+      )
+    )
+  `);
 
   // Receitas DIGITADAS do dia: o dinheiro em espécie e o Pix que cai direto na conta (sem
   // maquininha). Uma linha por dia: a data é a chave primária, então o banco impede dois

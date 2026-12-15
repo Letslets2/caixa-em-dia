@@ -15,6 +15,9 @@ const { criarRotasFechamentos } = require('./rotas/fechamentos');
 const { criarVendasRepositorio } = require('./repositorios/vendasRepositorio');
 const { criarVendasServico } = require('./servicos/vendasServico');
 const { criarRotasVendas } = require('./rotas/vendas');
+const { criarMemoriaRepositorio } = require('./repositorios/memoriaRepositorio');
+const { criarNotasServico } = require('./servicos/notasServico');
+const { criarRotasNotas } = require('./rotas/notas');
 const { criarResumoServico } = require('./servicos/resumoServico');
 const { criarRotasResumo } = require('./rotas/resumo');
 const { criarFaturasRepositorio } = require('./repositorios/faturasRepositorio');
@@ -58,10 +61,13 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
   // Permite que a API entenda requisições com corpo em JSON (ex.: ao cadastrar uma despesa).
-  // Limite padrão de 100 KB. A importação de relatórios tem um limite maior, aplicado só
-  // na rota dela e depois do login (veja rotas/vendas.js).
+  // Limite padrão de 100 KB. As importações de arquivos têm um limite maior, aplicado só
+  // nas rotas delas e depois do login (veja rotas/vendas.js e rotas/notas.js).
   const jsonPadrao = express.json();
-  app.use((req, res, next) => (req.path.startsWith('/vendas-maquininhas') ? next() : jsonPadrao(req, res, next)));
+  const ROTAS_DE_ARQUIVO = ['/vendas-maquininhas', '/notas'];
+  app.use((req, res, next) => (
+    ROTAS_DE_ARQUIVO.some((rota) => req.path.startsWith(rota)) ? next() : jsonPadrao(req, res, next)
+  ));
 
   // Rota de saúde: responde se a API está no ar.
   // Sistemas de monitoramento chamam essa rota de tempos em tempos.
@@ -83,7 +89,11 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
   const faturasRepositorio = criarFaturasRepositorio(db);
   const vendasRepositorio = criarVendasRepositorio(db);
 
-  app.use('/despesas', criarRotasDespesas(criarDespesasServico(despesasRepositorio)));
+  const despesasServico = criarDespesasServico(despesasRepositorio);
+  app.use('/despesas', criarRotasDespesas(despesasServico));
+  app.use('/notas', criarRotasNotas(criarNotasServico({
+    despesasServico, despesasRepositorio, memoriaRepositorio: criarMemoriaRepositorio(db),
+  })));
   app.use('/fechamentos', criarRotasFechamentos(criarFechamentosServico(fechamentosRepositorio)));
   app.use('/vendas-maquininhas', criarRotasVendas(criarVendasServico(vendasRepositorio)));
   const resumoServico = criarResumoServico({ despesasRepositorio, fechamentosRepositorio, vendasRepositorio });
