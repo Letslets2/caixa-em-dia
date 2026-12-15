@@ -25,6 +25,9 @@ const FORMAS_PAGAMENTO = ['dinheiro', 'pix', 'debito', 'credito', 'boleto'];
 // Maquininhas de cartão e as formas que vêm nos relatórios de vendas delas.
 const MAQUINAS = ['stone', 'getnet'];
 const FORMAS_MAQUININHA = ['debito', 'credito', 'pix', 'voucher'];
+// As taxas das maquininhas são despesa do comércio, mas não são lançadas à mão: o resumo
+// calcula a partir das vendas importadas. Por isso esta categoria não está em CATEGORIAS.
+const CATEGORIA_TAXAS = 'Taxas das maquininhas';
 
 // Monta a lista para o CHECK do SQL: 'Alimentos', 'Bebidas', ...
 // (Os valores são fixos, escritos aqui no código: nunca vêm do usuário.)
@@ -151,5 +154,5 @@ async function criarBanco(url) {
 }
 
 module.exports = {
-  criarBanco, TIPOS, CATEGORIAS, TODAS_AS_CATEGORIAS, FORMAS_PAGAMENTO, MAQUINAS, FORMAS_MAQUININHA,
+  criarBanco, TIPOS, CATEGORIAS, TODAS_AS_CATEGORIAS, FORMAS_PAGAMENTO, MAQUINAS, FORMAS_MAQUININHA, CATEGORIA_TAXAS,
 };

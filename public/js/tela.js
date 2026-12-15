@@ -302,6 +302,10 @@
       $('resumo-saidas').textContent = centavosParaReais(corpo.saidas_por_tipo.trabalho);
       $('resumo-pessoais').textContent = centavosParaReais(corpo.saidas_por_tipo.pessoal);
       $('resumo-saldo').textContent = centavosParaReais(corpo.saldo_centavos);
+      // Sem importar os relatórios, débito, crédito e o Pix das máquinas ficam de fora.
+      $('resumo-importado').textContent = corpo.vendas_importadas_ate
+        ? `Vendas das maquininhas importadas até ${dataParaBr(corpo.vendas_importadas_ate)}.`
+        : 'Nenhuma venda das maquininhas importada neste mês: débito, crédito e Pix das máquinas ainda não entraram.';
 
       montarBarras($('barras-saidas'), Object.entries(corpo.saidas_por_categoria.trabalho), 'Nenhuma despesa do comércio neste mês.');
       montarBarras($('barras-pessoais'), Object.entries(corpo.saidas_por_categoria.pessoal), 'Nenhuma despesa pessoal neste mês.');
@@ -824,6 +828,92 @@
         await carregarCaixa();
       } catch (erro) {
         mostrarErros($('erro-caixa'), problemasDoErro(erro));
+      }
+    });
+  });
+
+  // ---------- Importar vendas das maquininhas ----------
+
+  // Arquivos lidos na prévia; os mesmos são enviados ao confirmar.
+  let arquivosParaImportar = [];
+
+  // Bytes do arquivo -> base64 (o JSON não carrega bytes). Em pedaços, para arquivos grandes.
+  function paraBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let texto = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      texto += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(texto);
+  }
+
+  function limparImportacao() {
+    arquivosParaImportar = [];
+    $('form-importar').reset();
+    $('importar-previa').hidden = true;
+    $('importar-situacao').textContent = '';
+    mostrarErros($('erro-importar'), []);
+  }
+
+  // Um item da prévia por relatório: período, vendas, total por forma, taxas e o que será trocado.
+  function itemDaPrevia(r) {
+    const item = criar('li', 'item-previa');
+    const periodo = r.periodo
+      ? `${dataParaBr(r.periodo.inicio).slice(0, 5)} a ${dataParaBr(r.periodo.fim).slice(0, 5)}`
+      : 'sem vendas';
+    item.append(criar('strong', '', `${r.relatorio} · ${periodo}`));
+
+    const formas = Object.entries(r.totais_centavos)
+      .map(([forma, valor]) => `${NOMES_FORMAS_MAQUININHA[forma]} ${centavosParaReais(valor)}`).join(' · ');
+    const vendas = r.vendas === 1 ? '1 venda' : `${r.vendas} vendas`;
+    item.append(criar('p', '', `${vendas}: ${formas || 'nenhuma'}. Taxas: ${centavosParaReais(r.taxa_centavos)}.`));
+
+    const ignoradas = Object.entries(r.ignoradas).map(([motivo, n]) => `${n} ${motivo}`).join(', ');
+    if (ignoradas) item.append(criar('p', 'dica', `Não entram: ${ignoradas}.`));
+    if (r.ja_importado_centavos > 0) {
+      item.append(criar('p', 'dica', `Substitui ${centavosParaReais(r.ja_importado_centavos)} já importados nesse período.`));
+    }
+    return item;
+  }
+
+  $('importar-arquivos').addEventListener('change', async (evento) => {
+    const escolhidos = [...evento.target.files];
+    $('importar-previa').hidden = true;
+    mostrarErros($('erro-importar'), []);
+    if (escolhidos.length === 0) return;
+
+    $('importar-situacao').textContent = 'Lendo os arquivos…';
+    try {
+      arquivosParaImportar = await Promise.all(escolhidos.map(async (arquivo) => ({
+        nome: arquivo.name,
+        conteudo_base64: paraBase64(await arquivo.arrayBuffer()),
+      })));
+      const { corpo } = await Api.chamar('POST', '/vendas-maquininhas/previa', { arquivos: arquivosParaImportar });
+      $('importar-lista').replaceChildren(...corpo.relatorios.map(itemDaPrevia));
+      $('importar-situacao').textContent = 'Confira antes de importar:';
+      $('importar-previa').hidden = false;
+    } catch (erro) {
+      arquivosParaImportar = [];
+      $('importar-situacao').textContent = '';
+      mostrarErros($('erro-importar'), problemasDoErro(erro));
+    }
+  });
+
+  $('importar-cancelar').addEventListener('click', limparImportacao);
+
+  $('form-importar').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    if (arquivosParaImportar.length === 0) return;
+    await enquantoSalva(evento.target, async () => {
+      try {
+        const { corpo } = await Api.chamar('POST', '/vendas-maquininhas', { arquivos: arquivosParaImportar });
+        const total = corpo.relatorios.reduce((soma, r) => soma + r.bruto_centavos, 0);
+        const quantos = corpo.relatorios.length === 1 ? '1 relatório' : `${corpo.relatorios.length} relatórios`;
+        mostrarAviso(`${quantos} importado(s) ✓ Vendas: ${centavosParaReais(total)}`);
+        limparImportacao();
+        await carregarCaixa();
+      } catch (erro) {
+        mostrarErros($('erro-importar'), problemasDoErro(erro));
       }
     });
   });

@@ -712,3 +712,10 @@ textarea:focus { outline: none; border-color: var(--madeira); box-shadow: 0 0 0 
   display: flex; justify-content: space-between; gap: 1rem;
   padding: 0.4rem 0; border-bottom: 1px solid var(--borda, #e5e0d8);
 }
+
+/* Prévia da importação das maquininhas */
+#form-importar { margin-top: 1rem; }
+#importar-arquivos { margin: 0.25rem 0 0.75rem; }
+.lista-previa { list-style: none; margin: 0 0 1rem; padding: 0; }
+.item-previa { padding: 0.6rem 0; border-bottom: 1px solid #e5e0d8; }
+.item-previa p { margin: 0.2rem 0 0; }

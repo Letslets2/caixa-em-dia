@@ -176,6 +176,22 @@
         <ul class="erro" id="erro-caixa" hidden></ul>
         <button type="submit" class="botao-principal">Salvar caixa</button>
       </form>
+
+      <!-- Importação dos relatórios das maquininhas: primeiro a prévia, depois a confirmação. -->
+      <form id="form-importar" class="cartao" novalidate>
+        <h3 class="subtitulo-caixa">Importar vendas das maquininhas</h3>
+        <p class="dica">Relatórios em CSV: Stone (Lista de vendas) e Getnet (extrato detalhado de cartão, Pix e voucher;
+          extraia o arquivo .zip antes). Pode escolher vários de uma vez. Importar de novo o mesmo período substitui, não duplica.</p>
+        <label for="importar-arquivos">Arquivos CSV</label>
+        <input id="importar-arquivos" type="file" accept=".csv,text/csv" multiple>
+        <p class="ia-situacao" id="importar-situacao" aria-live="polite"></p>
+        <ul class="erro" id="erro-importar" hidden></ul>
+        <div id="importar-previa" hidden>
+          <ul class="lista-previa" id="importar-lista"></ul>
+          <button type="submit" class="botao-principal">Importar</button>
+          <button type="button" class="botao-link" id="importar-cancelar">Cancelar</button>
+        </div>
+      </form>
     </section>
 
     <!-- ABA RESUMO -->
@@ -199,6 +215,7 @@
         <div class="cartao mini"><span>Despesas pessoais</span><strong id="resumo-pessoais">R$ 0,00</strong></div>
         <div class="cartao mini"><span>Saldo do mês</span><strong id="resumo-saldo">R$ 0,00</strong></div>
       </div>
+      <p class="dica" id="resumo-importado" aria-live="polite"></p>
 
       <!-- Explicação em linguagem simples. Sempre funciona: sem IA, o sistema monta um texto padrão. -->
       <div class="cartao cartao-ia cartao-explicacao">
@@ -224,7 +241,8 @@
       </div>
 
       <p class="nota">O lucro é do comércio (receitas − despesas do comércio). O saldo do mês desconta também as despesas pessoais.
-        Faturas de cartão não entram: cada compra no crédito já conta no dia em que foi feita.</p>
+        Faturas de cartão não entram: cada compra no crédito já conta no dia em que foi feita.
+        As taxas das maquininhas são calculadas a partir das vendas importadas.</p>
       <p class="erro" id="erro-resumo" hidden></p>
     </section>
 

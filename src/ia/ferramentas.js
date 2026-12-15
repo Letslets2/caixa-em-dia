@@ -15,7 +15,7 @@ const LIMITE_ITENS = 10; // listas curtas: a IA lê mais rápido e erra menos
 const TAMANHO_MAXIMO_NOME = 100;
 
 // Descrição das ferramentas para o prompt da IA.
-const DESCRICAO_FERRAMENTAS = `- resumo_do_mes (usa: mes): quanto entrou, quanto saiu com o comércio, lucro ou prejuízo do comércio, gastos pessoais (da casa), saldo do mês e as saídas por categoria.
+const DESCRICAO_FERRAMENTAS = `- resumo_do_mes (usa: mes): quanto entrou, quanto saiu com o comércio, lucro ou prejuízo do comércio, gastos pessoais (da casa), saldo do mês e as saídas por categoria (inclusive as taxas das maquininhas).
 - contas_a_pagar (não usa parâmetros): boletos e faturas que ainda não foram pagos, com vencimento e situação.
 - buscar_despesas (usa: mes; opcionais: categoria, estabelecimento): total, quantidade, totais por lugar e por categoria, e a lista das despesas do mês que batem com o filtro. Para comparar lugares ou categorias, use sem filtro e veja os totais.`;
 

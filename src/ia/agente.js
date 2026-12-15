@@ -53,6 +53,7 @@ ${DESCRICAO_FERRAMENTAS}
 
 Categorias do comércio: Alimentos (carne, frango, verdura, arroz), Bebidas (cerveja, refrigerante, água), Quentinhas (embalagens de quentinha),
 Descartáveis (copos, guardanapos, sacolas), Gás (botijão), Limpeza, Internet, Taxas e impostos (MEI), Outros.
+Taxas das maquininhas (Stone, Getnet): também é despesa do comércio, mas só aparece no resumo_do_mes, nas saídas por categoria.
 Categorias pessoais: Moradia (condomínio), Contas da casa (luz, gás, internet, celular), Mercado da casa, Farmácia e saúde,
 Transporte e combustível (gasolina), Lazer, Pets, Outros.
 
@@ -82,7 +83,8 @@ const PALAVRAS_DA_CATEGORIA = {
   gas: ['gas ', 'botij'],
   limpeza: ['limpeza', 'detergente', 'sabao', 'desinfetante', 'agua sanitaria'],
   internet: ['internet', 'wifi', 'wi-fi'],
-  'taxas e impostos (mei)': ['taxa', 'imposto', ' mei ', ' das '],
+  // Sem a palavra "taxa" sozinha: "taxa da maquininha" não é imposto do MEI.
+  'taxas e impostos (mei)': ['imposto', ' mei ', ' das ', 'taxas e impostos'],
   outros: ['outro'],
   moradia: ['moradia', 'condominio', 'aluguel'],
   'contas da casa': ['conta', 'luz', 'energia', 'gas da casa', 'internet', 'celular', 'telefone'],

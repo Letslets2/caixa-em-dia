@@ -78,6 +78,28 @@ describe('POST /vendas-maquininhas', () => {
     expect(resumo.body.vendas_importadas_ate).toBe('2026-11-30');
   });
 
+  it('as taxas das maquininhas entram como despesa do comércio e diminuem o lucro', async () => {
+    await api.post('/despesas').send({
+      descricao: 'Bebidas', estabelecimento: 'Distribuidora Exemplo', valor_centavos: 2000, data_compra: '2026-11-05',
+      forma_pagamento: 'pix', itens: [{ tipo: 'trabalho', categoria: 'Bebidas', valor_centavos: 2000 }],
+    });
+    await api.post('/vendas-maquininhas').send(enviar(...TODOS));
+
+    const { body } = await api.get('/resumo?mes=2026-11');
+
+    // Stone R$ 4,20 + Getnet cartão R$ 24,55 = R$ 28,75, antes de Bebidas (ordem do maior para o menor).
+    expect(Object.entries(body.saidas_por_categoria.trabalho)).toEqual([['Taxas das maquininhas', 2875], ['Bebidas', 2000]]);
+    expect(body.saidas_por_tipo.trabalho).toBe(4875);
+    expect(body.lucro_centavos).toBe(body.entradas_centavos - 4875);
+  });
+
+  it('mês sem vendas importadas não mostra taxa nem data de importação', async () => {
+    const { body } = await api.get('/resumo?mes=2026-11');
+
+    expect(body.saidas_por_categoria.trabalho).toEqual({});
+    expect(body.vendas_importadas_ate).toBeNull();
+  });
+
   it('importar o mesmo relatório de novo não duplica, e a prévia avisa o que será trocado', async () => {
     await api.post('/vendas-maquininhas').send(enviar('stone-vendas.csv'));
 

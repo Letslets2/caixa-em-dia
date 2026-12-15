@@ -163,6 +163,8 @@ describe('filtros citados na pergunta', () => {
     ['Transporte e combustível', 'quanto gastei de gasolina?', true],
     ['Taxas e impostos (MEI)', 'quanto paguei de MEI?', true],
     ['Taxas e impostos (MEI)', 'gastei mais no meio do mês?', false], // "meio" não é MEI
+    ['Taxas e impostos (MEI)', 'quanto paguei de taxa da maquininha?', false], // taxa da máquina não é imposto
+    ['Taxas e impostos (MEI)', 'quanto paguei de imposto?', true],
     ['Moradia', 'quanto foi o condomínio?', true],
     ['Pets', 'quanto gastei com ração?', true],
   ])('categoria %s em "%s" -> %s', (categoria, pergunta, esperado) => {
