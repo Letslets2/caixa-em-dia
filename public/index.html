@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#3b1f12">
+  <meta name="theme-color" content="#331a0e">
   <title>Caixa em Dia</title>
   <link rel="stylesheet" href="css/estilo.css">
   <!-- Os scripts ficam em arquivos (nunca dentro do HTML) por causa da Content-Security-Policy.
@@ -13,7 +13,7 @@
   <script src="js/tela.js" defer></script>
 </head>
 <body>
-  <!-- Topo com textura de madeira (feita só com CSS) -->
+  <!-- Topo marrom liso (no notebook vira a parte de cima do menu lateral) -->
   <header class="topo" id="topo">
     <div class="topo-linha">
       <h1 class="marca">Caixa <span>em Dia</span></h1>
@@ -55,16 +55,16 @@
       <p class="erro" id="erro-contas" hidden></p>
       <!-- Os grupos (Vencidas, Vencem em breve, Em dia) são montados pelo tela.js -->
       <div id="contas-lista"></div>
-      <p class="cartao vazio" id="contas-vazio" hidden>Nenhuma conta pendente 🎉</p>
+      <p class="cartao vazio" id="contas-vazio" hidden>Nenhuma conta pendente.</p>
     </section>
 
     <!-- ABA LANÇAR -->
     <section id="aba-lancar" class="aba" aria-labelledby="titulo-lancar" hidden>
-      <h2 id="titulo-lancar" class="titulo-secao">Lançar</h2>
+      <h2 id="titulo-lancar" class="titulo-secao">Lançamentos</h2>
 
       <!-- IA: só aparece se a IA estiver ligada. Ela PREENCHE o formulário; quem salva é a pessoa. -->
       <div class="cartao cartao-ia" id="bloco-ia" hidden>
-        <label for="ia-texto">✨ Escreva do seu jeito</label>
+        <label for="ia-texto">Escreva do seu jeito (IA)</label>
         <textarea id="ia-texto" rows="2" maxlength="500"
           placeholder="Ex.: comprei 340 de carne no frigorífico, boleto pra dia 15"></textarea>
         <button type="button" id="botao-ia" class="botao-ia">Preencher com IA</button>
@@ -73,8 +73,8 @@
 
       <div class="alternador" role="group" aria-label="O que lançar">
         <button type="button" class="alternador-botao" data-form="form-despesa" aria-pressed="true">Despesa</button>
-        <button type="button" class="alternador-botao" data-form="form-fatura" aria-pressed="false">Fatura do cartão</button>
-        <button type="button" class="alternador-botao" data-form="form-nota" aria-pressed="false">Nota do mercado</button>
+        <button type="button" class="alternador-botao" data-form="form-fatura" aria-pressed="false">Fatura</button>
+        <button type="button" class="alternador-botao" data-form="form-nota" aria-pressed="false">Nota fiscal</button>
       </div>
 
       <form id="form-despesa" class="cartao" novalidate>
@@ -188,7 +188,7 @@
 
     <!-- ABA CAIXA -->
     <section id="aba-caixa" class="aba" aria-labelledby="titulo-caixa" hidden>
-      <h2 id="titulo-caixa" class="titulo-secao">Caixa do dia</h2>
+      <h2 id="titulo-caixa" class="titulo-secao">Fechamento de caixa</h2>
 
       <form id="form-caixa" class="cartao" novalidate>
         <label for="caixa-data">Dia</label>
@@ -239,7 +239,7 @@
 
     <!-- ABA RESUMO -->
     <section id="aba-resumo" class="aba" aria-labelledby="titulo-resumo" hidden>
-      <h2 id="titulo-resumo" class="titulo-secao">Resumo do mês</h2>
+      <h2 id="titulo-resumo" class="titulo-secao">Visão geral</h2>
 
       <div class="seletor-mes">
         <button type="button" id="mes-anterior" aria-label="Mês anterior">‹</button>
@@ -247,34 +247,35 @@
         <button type="button" id="mes-seguinte" aria-label="Próximo mês">›</button>
       </div>
 
-      <div class="lucro" id="resumo-lucro">
-        <span id="lucro-rotulo">Lucro do mês</span>
-        <strong id="lucro-valor">R$ 0,00</strong>
-      </div>
-
-      <div class="entradas-saidas">
+      <!-- Indicadores do mês: no celular o lucro vem em destaque em cima; no notebook ficam numa linha só -->
+      <div class="indicadores">
+        <div class="lucro" id="resumo-lucro">
+          <span id="lucro-rotulo">Lucro operacional</span>
+          <strong id="lucro-valor">R$ 0,00</strong>
+          <small>Receitas − despesas operacionais</small>
+        </div>
         <div class="cartao mini"><span>Receitas</span><strong id="resumo-entradas">R$ 0,00</strong></div>
-        <div class="cartao mini"><span>Despesas do comércio</span><strong id="resumo-saidas">R$ 0,00</strong></div>
-        <div class="cartao mini"><span>Despesas pessoais</span><strong id="resumo-pessoais">R$ 0,00</strong></div>
+        <div class="cartao mini"><span>Despesas operacionais</span><strong id="resumo-saidas">R$ 0,00</strong></div>
+        <div class="cartao mini"><span>Retiradas pessoais</span><strong id="resumo-pessoais">R$ 0,00</strong></div>
         <div class="cartao mini"><span>Saldo do mês</span><strong id="resumo-saldo">R$ 0,00</strong></div>
       </div>
       <p class="dica" id="resumo-importado" aria-live="polite"></p>
 
       <!-- Explicação em linguagem simples. Sempre funciona: sem IA, o sistema monta um texto padrão. -->
       <div class="cartao cartao-ia cartao-explicacao">
-        <button type="button" id="botao-explicar" class="botao-ia">✨ Explicar o mês</button>
+        <button type="button" id="botao-explicar" class="botao-ia">Explicar o mês com IA</button>
         <p class="ia-situacao" id="explicar-situacao" aria-live="polite"></p>
         <p class="explicacao-texto" id="explicacao-texto" hidden></p>
         <p class="explicacao-fonte" id="explicacao-fonte" hidden></p>
       </div>
 
       <div class="cartao bloco-barras">
-        <h3>Despesas do comércio</h3>
+        <h3>Despesas operacionais</h3>
         <ul class="barras" id="barras-saidas"></ul>
       </div>
 
       <div class="cartao bloco-barras">
-        <h3>Despesas pessoais</h3>
+        <h3>Retiradas pessoais</h3>
         <ul class="barras" id="barras-pessoais"></ul>
       </div>
 
@@ -283,7 +284,7 @@
         <ul class="barras" id="barras-entradas"></ul>
       </div>
 
-      <p class="nota">O lucro é do comércio (receitas − despesas do comércio). O saldo do mês desconta também as despesas pessoais.
+      <p class="nota">Lucro operacional = receitas − despesas operacionais (do comércio). O saldo do mês desconta também as retiradas pessoais (gastos da casa).
         Faturas de cartão não entram: cada compra no crédito já conta no dia em que foi feita.
         As taxas das maquininhas são calculadas a partir das vendas importadas.</p>
       <p class="erro" id="erro-resumo" hidden></p>
@@ -291,10 +292,10 @@
 
     <!-- ABA PERGUNTAR (agente de IA): só aparece se a IA estiver ligada -->
     <section id="aba-perguntar" class="aba" aria-labelledby="titulo-perguntar" hidden>
-      <h2 id="titulo-perguntar" class="titulo-secao">Perguntar</h2>
+      <h2 id="titulo-perguntar" class="titulo-secao">Assistente</h2>
 
       <form id="form-pergunta" class="cartao cartao-ia" novalidate>
-        <label for="pergunta-texto">✨ Pergunte sobre as finanças</label>
+        <label for="pergunta-texto">Pergunte sobre as finanças</label>
         <textarea id="pergunta-texto" rows="2" maxlength="300"
           placeholder="Ex.: quanto gastei com bebida este mês?"></textarea>
         <div class="sugestoes" role="group" aria-label="Sugestões de perguntas">
@@ -339,13 +340,13 @@
       <span class="icone" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-4M12 16V7M17 16v-7"/></svg>
       </span>
-      Resumo
+      Visão geral
     </button>
     <button type="button" data-aba="aba-perguntar" id="botao-aba-perguntar" hidden>
       <span class="icone" aria-hidden="true">
         <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/></svg>
       </span>
-      Perguntar
+      Assistente
     </button>
   </nav>
 </body>

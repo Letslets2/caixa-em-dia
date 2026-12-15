@@ -296,19 +296,20 @@
 
       // A palavra (Lucro / Prejuízo) e a seta acompanham a cor: não depende só dela.
       $('resumo-lucro').classList.toggle('prejuizo', lucro < 0);
-      $('lucro-rotulo').textContent = lucro < 0 ? '▼ Prejuízo do mês' : '▲ Lucro do mês';
+      $('lucro-rotulo').textContent = lucro < 0 ? '▼ Prejuízo operacional' : '▲ Lucro operacional';
       $('lucro-valor').textContent = centavosParaReais(Math.abs(lucro));
       $('resumo-entradas').textContent = centavosParaReais(corpo.entradas_centavos);
       $('resumo-saidas').textContent = centavosParaReais(corpo.saidas_por_tipo.trabalho);
       $('resumo-pessoais').textContent = centavosParaReais(corpo.saidas_por_tipo.pessoal);
       $('resumo-saldo').textContent = centavosParaReais(corpo.saldo_centavos);
+      $('resumo-saldo').classList.toggle('valor-negativo', corpo.saldo_centavos < 0);
       // Sem importar os relatórios, débito, crédito e o Pix das máquinas ficam de fora.
       $('resumo-importado').textContent = corpo.vendas_importadas_ate
         ? `Vendas das maquininhas importadas até ${dataParaBr(corpo.vendas_importadas_ate)}.`
         : 'Nenhuma venda das maquininhas importada neste mês: débito, crédito e Pix das máquinas ainda não entraram.';
 
-      montarBarras($('barras-saidas'), Object.entries(corpo.saidas_por_categoria.trabalho), 'Nenhuma despesa do comércio neste mês.');
-      montarBarras($('barras-pessoais'), Object.entries(corpo.saidas_por_categoria.pessoal), 'Nenhuma despesa pessoal neste mês.');
+      montarBarras($('barras-saidas'), Object.entries(corpo.saidas_por_categoria.trabalho), 'Nenhuma despesa operacional neste mês.');
+      montarBarras($('barras-pessoais'), Object.entries(corpo.saidas_por_categoria.pessoal), 'Nenhuma retirada pessoal neste mês.');
       const { debito, credito, pix, dinheiro } = corpo.entradas_por_forma;
       montarBarras($('barras-entradas'),
         [['Cartão de débito', debito], ['Cartão de crédito', credito], ['Pix', pix], ['Dinheiro', dinheiro]],
@@ -777,7 +778,7 @@
 
     const botaoIA = $('nota-botao-ia');
     botaoIA.hidden = !iaLigada || semCategoria === 0;
-    botaoIA.textContent = `✨ Sugerir com IA a categoria dos ${semCategoria} sem categoria`;
+    botaoIA.textContent = `Sugerir com IA a categoria dos ${semCategoria} sem categoria`;
   }
 
   function linhaDoProduto(item) {
