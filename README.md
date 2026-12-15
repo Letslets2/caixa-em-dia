@@ -1,47 +1,58 @@
-# 💰 Caixa em Dia
+# Caixa em Dia
 
 [![Testes](https://github.com/Letslets2/caixa-em-dia/actions/workflows/testes.yml/badge.svg)](https://github.com/Letslets2/caixa-em-dia/actions/workflows/testes.yml)
 
-Controle financeiro simples para pequenos comércios: contas a pagar, caixa do dia e lucro do mês, com uma IA local que lança despesas por frase, explica o mês e responde perguntas sobre as finanças.
+Controle financeiro para pequenos comércios: contas a pagar, fechamento de caixa, importação das vendas das maquininhas e da nota fiscal do mercado, e lucro operacional do mês. Tem uma IA local que lança despesas por frase, classifica produtos, explica o mês e responde perguntas sobre as finanças.
 
-Criado para o comércio da minha família, que não tinha controle das contas e não sabia dizer se estava lucrando. O maior prejuízo vinha de contas esquecidas. Por isso o sistema precisa ser simples a ponto de ser usado no celular por quem não é da área de tecnologia.
+Criado para o comércio da minha família, que não tinha controle das contas e não sabia dizer se estava lucrando. O maior prejuízo vinha de contas esquecidas e de gastos que ninguém anotava. Por isso o sistema tenta dar o mínimo de trabalho: o que já existe em arquivo (relatórios das maquininhas, nota fiscal) é importado, e não digitado.
 
-**Situação:** funcional e testado (217 testes automáticos, rodando no GitHub a cada envio). O próximo passo é colocar em uso no comércio.
+**Situação:** funcional e testado (320 testes automáticos, rodando no GitHub a cada envio). Próximos passos: importar o extrato do banco e as faturas dos cartões.
+
+![Visão geral no notebook](docs/prints/notebook-visao-geral.png)
 
 ## Destaques
 
-- **Contas a pagar em primeiro lugar**: boletos e faturas pendentes, com o que está vencido ou vence em até 7 dias em destaque.
-- **Lucro do mês de verdade**: entradas (caixa do dia) menos saídas por categoria, pelo regime de competência.
+- **Contas a pagar em primeiro lugar:** boletos e faturas pendentes, com o que está vencido ou vence em até 7 dias em destaque.
+- **Lucro operacional de verdade, pelo regime de competência:** receitas menos despesas operacionais, inclusive as taxas das maquininhas. Os gastos da casa (retiradas pessoais) ficam separados e só entram no saldo do mês.
+- **Importação das vendas das maquininhas (Stone e Getnet):** os relatórios em CSV viram receitas por dia, máquina e forma (débito, crédito, Pix), com a taxa de cada venda. Primeiro uma prévia, depois a confirmação; importar de novo o mesmo período substitui, não duplica.
+- **Importação da nota fiscal do mercado (NFC-e):** a página da nota, salva pelo QR code do cupom, vira uma despesa dividida por categoria. Cada produto é classificado pela memória do sistema, pelo código fiscal (NCM) ou, só no que sobrar, pela IA. O que a pessoa corrige, o sistema lembra na próxima nota.
 - **IA que roda no próprio computador** (Ollama + Qwen 3 de 4B), com os dados financeiros sem sair da máquina:
-  - **Preencher com IA**: "comprei 340 de carne no frigorífico, boleto pra dia 15" vira um formulário preenchido para conferir.
-  - **Explicar o mês**: o sistema calcula os números e a IA escreve 2 ou 3 frases simples, conferidas valor por valor.
-  - **Agente de perguntas**: "quanto gastei com bebida no mês passado?". A IA escolhe ferramentas só de leitura, o sistema executa e a resposta é conferida.
-- **IA medida com números**: avaliações próprias com casos de resposta conhecida. Preencher com IA: 13 de 15 frases certas e 100% nos valores. Agente: 10 de 11 perguntas certas e a ferramenta certa em todas.
-- **O sistema funciona sem a IA**: com o Ollama desligado, as funções de IA somem da tela e o resto continua igual.
+  - **Preencher com IA:** "comprei 340 de carne no frigorífico, boleto pra dia 28" vira um formulário preenchido para conferir.
+  - **Classificar produtos da nota:** só os que a memória e o NCM não resolveram.
+  - **Explicar o mês:** o sistema calcula os números e a IA escreve 2 ou 3 frases, conferidas valor por valor.
+  - **Assistente:** "quanto gastei com bebida este mês?". A IA escolhe ferramentas só de leitura, o sistema executa e a resposta é conferida.
+- **IA medida com números:** avaliações próprias com casos de resposta conhecida. Preencher com IA: 16 de 18 frases certas. Assistente: 11 de 13 perguntas certas e a ferramenta certa em todas.
+- **Funciona sem a IA:** com o Ollama desligado, as funções de IA somem da tela e o resto continua igual.
+- **Backup diário automático** do banco, guardando as cópias mais recentes.
 
 ## Telas
 
-Feitas primeiro para o celular. Prints do modo demonstração, com **dados fictícios**.
+Prints do modo demonstração, com **dados fictícios**. No notebook, menu lateral e blocos lado a lado; no celular, barra de abas embaixo.
 
-| Contas a pagar | Lançar despesa | Caixa do dia | Resumo do mês |
+| Nota fiscal do mercado | Preencher com IA |
+|---|---|
+| ![Nota fiscal do mercado](docs/prints/notebook-nota-fiscal.png) | ![Preencher com IA](docs/prints/notebook-preencher-ia.png) |
+
+| Fechamento de caixa | Contas a pagar |
+|---|---|
+| ![Fechamento de caixa](docs/prints/notebook-caixa.png) | ![Contas a pagar](docs/prints/notebook-contas.png) |
+
+| Assistente | Celular: visão geral | Celular: explicar o mês | Celular: contas |
 |---|---|---|---|
-| ![Contas a pagar](docs/prints/contas.png) | ![Lançar despesa](docs/prints/lancar.png) | ![Caixa do dia](docs/prints/caixa.png) | ![Resumo do mês](docs/prints/resumo.png) |
-
-| Preencher com IA | Explicar o mês | Perguntar (agente) |
-|---|---|---|
-| ![Preencher com IA](docs/prints/preencher-ia.png) | ![Explicar o mês](docs/prints/explicar-mes.png) | ![Perguntar](docs/prints/perguntar.png) |
+| ![Assistente](docs/prints/notebook-assistente.png) | ![Visão geral no celular](docs/prints/celular-visao-geral.png) | ![Explicar o mês](docs/prints/celular-explicar.png) | ![Contas no celular](docs/prints/celular-contas.png) |
 
 ## Como a IA é usada
 
-As três funções seguem as mesmas regras:
+Todas as funções seguem as mesmas regras:
 
 1. **A IA extrai e escreve; o código calcula e confere.** Datas, centavos, totais e comparações são feitos em JavaScript. A IA nunca faz conta.
-2. **Formato de resposta fixo.** O Ollama recebe um JSON Schema e o modelo é obrigado a responder exatamente nesse formato, com opções limitadas às do sistema. A temperatura 0 deixa as respostas previsíveis.
-3. **Nada é salvo pela IA.** Ela preenche o formulário e quem confere e salva é a pessoa. O agente só tem ferramentas de leitura.
+2. **Formato de resposta fixo.** O Ollama recebe um JSON Schema e o modelo é obrigado a responder exatamente nesse formato, com opções limitadas às do sistema (categorias, formas de pagamento). A temperatura 0 deixa as respostas previsíveis.
+3. **Nada é salvo pela IA.** Ela preenche ou sugere, e quem confere e salva é a pessoa. O assistente só tem ferramentas de leitura.
 4. **Toda resposta com números é conferida.** Cada valor em R$ precisa ter vindo do sistema. Se a IA errar um, a resposta é recusada ou trocada por um texto montado pelo código.
-5. **Medida com avaliações, não com "parece bom".** `npm run avaliar-ia` e `npm run avaliar-agente` rodam casos com resposta conhecida contra o modelo real e mostram o acerto e o tempo. Foi assim que o modelo de 4B foi escolhido no lugar do de 1,7B, que era 3 vezes mais rápido mas inventava dados.
+5. **A IA é a última opção, não a primeira.** Na nota fiscal, a ordem é memória → regra pelo NCM → IA → pessoa. A IA recebe só o número e a descrição dos produtos que sobraram.
+6. **Medida com avaliações, não com "parece bom".** `npm run avaliar-ia` e `npm run avaliar-agente` rodam casos com resposta conhecida contra o modelo real e mostram o acerto e o tempo. Foi assim que o modelo de 4B foi escolhido no lugar do de 1,7B, que era 3 vezes mais rápido mas inventava dados.
 
-**O agente por dentro:**
+**O assistente por dentro:**
 
 ```
 pergunta → IA escolhe a ferramenta → código confere os parâmetros e executa
@@ -53,13 +64,15 @@ Ferramentas: `resumo_do_mes`, `contas_a_pagar` e `buscar_despesas`. Cada pergunt
 
 ## Tecnologias
 
-- **Node.js + Express**: API REST
+- **Node.js + Express:** API REST
 - **SQLite** (via libSQL): banco de dados
-- **HTML, CSS e JavaScript puro**: tela mobile-first servida pelo próprio Express, sem framework
-- **bcrypt + JWT**: senha de acesso guardada só como hash e login por token
-- **Ollama + Qwen 3 (4B)**: IA local, rodando no processador de um notebook comum
-- **Jest + supertest**: testes de unidade e de integração
-- **GitHub Actions**: roda os testes automaticamente a cada envio, no Node 20 e 22 (CI)
+- **HTML, CSS e JavaScript puro:** tela responsiva (celular e notebook) servida pelo próprio Express, sem framework
+- **bcrypt + JWT:** senha de acesso guardada só como hash e login por token
+- **Ollama + Qwen 3 (4B):** IA local, rodando no processador de um notebook comum
+- **Jest + supertest:** testes de unidade e de integração
+- **GitHub Actions:** roda os testes automaticamente a cada envio, no Node 20 e 22 (CI)
+
+Os leitores de CSV e da nota fiscal (HTML) foram escritos sem bibliotecas, com testes sobre arquivos fictícios no mesmo formato dos reais.
 
 ## Arquitetura
 
@@ -77,13 +90,15 @@ src/
   rotas/              HTTP de cada parte
   servicos/           regras do negócio (inclusive o serviço de IA)
   repositorios/       SQL
+  importacao/         leitores de CSV (maquininhas) e da nota fiscal, classificação por NCM
   ia/                 provedor do Ollama, prompts, conferências, agente e ferramentas
+  utils/              datas, arquivos enviados, backup
 public/               a tela (HTML, CSS e JS puro)
 scripts/              senha (gerar-hash), modo demonstração e avaliações da IA
-tests/                testes de integração (API) e de unidade
+tests/                testes de integração (API), de unidade e arquivos fictícios
 ```
 
-Erros são tratados em um único lugar: validação responde **400**, falta de login **401**, recurso inexistente **404**, conflito **409**, excesso de tentativas de login **429**, IA indisponível **503** e falhas inesperadas **500**, sem expor detalhes internos.
+Erros são tratados em um único lugar: validação responde **400**, falta de login **401**, recurso inexistente **404**, conflito **409** (ex.: nota já importada), arquivo grande demais **413**, excesso de tentativas de login **429**, IA indisponível **503** e falhas inesperadas **500**, sem expor detalhes internos.
 
 ## Como rodar
 
@@ -104,7 +119,7 @@ Abra `http://localhost:3000` no navegador (ou no celular, pelo IP do computador 
 npm run demo
 ```
 
-**IA (opcional):** instale o [Ollama](https://ollama.com) e baixe o modelo. Com o Ollama ligado, aparecem o campo "Escreva do seu jeito" na aba Lançar e a aba Perguntar. "Explicar o mês" funciona sempre: sem IA, usa um texto montado pelo sistema.
+**IA (opcional):** instale o [Ollama](https://ollama.com) e baixe o modelo. Com o Ollama ligado, aparecem o campo "Escreva do seu jeito" em Lançamentos, a sugestão de categoria na nota fiscal e a aba Assistente. "Explicar o mês" funciona sempre: sem IA, usa um texto montado pelo sistema.
 
 ```bash
 ollama pull qwen3:4b
@@ -115,9 +130,9 @@ Para usar outro modelo ou outro endereço, defina `OLLAMA_MODELO` e `OLLAMA_URL`
 **Avaliações da IA** (precisam do Ollama ligado; não rodam no CI). Passe outro modelo para comparar:
 
 ```bash
-npm run avaliar-ia                 # 15 frases: acerto por campo, tempo e erros
+npm run avaliar-ia                 # 18 frases: acerto por campo, tempo e erros
 npm run avaliar-ia -- qwen3:1.7b
-npm run avaliar-agente             # 11 perguntas sobre um banco fictício: ferramenta, filtros, valores
+npm run avaliar-agente             # 13 perguntas sobre um banco fictício: ferramenta, filtros, valores
 ```
 
 ## Acesso
@@ -130,14 +145,19 @@ O comércio tem uma senha de acesso. `POST /login` com `{ "senha": "..." }` devo
 |---|---|---|
 | GET | `/health` | Verifica se a API está no ar (aberta) |
 | POST | `/login` | Troca a senha por um token de acesso (aberta) |
-| POST | `/despesas` | Cadastra uma despesa |
+| POST | `/despesas` | Cadastra uma despesa, com uma ou mais categorias (comércio ou pessoal) |
 | GET | `/despesas?status=pendente\|paga` | Lista as despesas, com filtro opcional |
 | GET | `/despesas/:id` | Mostra uma despesa |
 | PATCH | `/despesas/:id/pagar` | Marca um boleto como pago |
 | DELETE | `/despesas/:id` | Apaga uma despesa |
-| PUT | `/fechamentos/:data` | Registra ou corrige o caixa do dia (cartão, Pix e dinheiro) |
+| PUT | `/fechamentos/:data` | Registra ou corrige o caixa do dia (dinheiro e Pix direto na conta) |
 | GET | `/fechamentos?mes=AAAA-MM` | Lista os fechamentos do mês |
-| GET | `/resumo?mes=AAAA-MM` | Entradas, saídas por categoria e lucro do mês |
+| POST | `/vendas-maquininhas/previa` | Lê os relatórios CSV da Stone e da Getnet e mostra o que seria importado, sem salvar |
+| POST | `/vendas-maquininhas` | Importa os relatórios (substitui o mesmo período) |
+| GET | `/vendas-maquininhas?mes=AAAA-MM` | Vendas importadas do mês, por dia, máquina e forma |
+| POST | `/notas/previa` | Lê a nota fiscal (HTML) e sugere a categoria de cada produto, sem salvar |
+| POST | `/notas` | Salva a nota como despesa, com a classificação revisada (409 se já importada) |
+| GET | `/resumo?mes=AAAA-MM` | Receitas, despesas por categoria, taxas, lucro operacional e saldo do mês |
 | POST | `/faturas` | Cadastra a fatura de um cartão (lembrete de pagamento) |
 | GET | `/faturas?status=pendente\|paga` | Lista as faturas, em ordem de vencimento |
 | GET | `/faturas/:id` | Mostra uma fatura |
@@ -146,79 +166,76 @@ O comércio tem uma senha de acesso. `POST /login` com `{ "senha": "..." }` devo
 | GET | `/contas-a-pagar` | Boletos e faturas pendentes, com vencidas e próximas do vencimento em destaque |
 | GET | `/ia/status` | Diz se a IA está ligada e qual modelo usa |
 | POST | `/ia/interpretar` | Transforma uma frase (`{ "texto": "gás 125 no pix" }`) numa proposta de despesa ou fatura, sem salvar |
-| GET | `/ia/resumo?mes=AAAA-MM` | Explica o mês em 2 ou 3 frases simples (texto da IA conferido, ou texto padrão) |
-| POST | `/ia/perguntar` | Agente: responde uma pergunta (`{ "pergunta": "quanto gastei com bebida em novembro?" }`) consultando o sistema |
-| GET | `/ia/registros?limite=20` | O que o agente fez em cada pergunta: ferramentas, parâmetros, tempo e situação |
+| POST | `/ia/classificar-produtos` | Sugere a categoria dos produtos da nota que ficaram sem sugestão, sem salvar |
+| GET | `/ia/resumo?mes=AAAA-MM` | Explica o mês em 2 ou 3 frases (texto da IA conferido, ou texto padrão) |
+| POST | `/ia/perguntar` | Assistente: responde uma pergunta consultando o sistema |
+| GET | `/ia/registros?limite=20` | O que o assistente fez em cada pergunta: ferramentas, parâmetros, tempo e situação |
+
+Os arquivos (CSV e HTML) vão em JSON como base64: `{ "arquivos": [{ "nome": "...", "conteudo_base64": "..." }] }`. Só essas rotas aceitam corpos maiores (15 MB e 5 MB), e só depois do login; as outras ficam no limite padrão de 100 KB.
 
 Exemplo de despesa:
 
 ```json
 {
   "descricao": "Carne e frango",
-  "categoria": "Alimentos",
   "estabelecimento": "Distribuidora Exemplo",
   "valor_centavos": 120000,
+  "itens": [{ "tipo": "trabalho", "categoria": "Alimentos", "valor_centavos": 120000 }],
   "forma_pagamento": "boleto",
   "vencimento": "2026-12-15"
 }
 ```
 
-**Regras:** boleto nasce pendente; dinheiro, Pix e cartão nascem pagos. Valores em centavos e datas no formato AAAA-MM-DD.
+**Regras:** boleto nasce pendente; dinheiro, Pix e cartão nascem pagos. Valores em centavos e datas no formato AAAA-MM-DD. A soma das categorias tem que bater com o valor da despesa.
 
-**Lucro do mês** = entradas (fechamentos de caixa) − saídas (despesas pela data da compra). Pode ser negativo. Faturas de cartão não entram no lucro.
-
-**Contas a pagar:** cada conta vem com os dias até o vencimento e uma situação: `vencida` (já passou), `vence_em_breve` (de hoje até 7 dias) ou `em_dia`.
-
-**Preencher com IA:** a resposta traz a `proposta` (os campos do formulário), `avisos` (o que faltou, ex.: "Escolha a categoria") e `metricas` (modelo, tempo e tokens).
-
-**Explicar o mês:** o campo `fonte` diz se o texto veio da IA (`ia`) ou do sistema (`padrao`), e `motivo` explica por quê (IA desligada, texto recusado ou mês sem lançamentos).
-
-**Agente:** `aprovada` diz se a resposta passou na conferência e `ferramentas_usadas` lista o que foi consultado. Os registros guardam horários em UTC.
+**Lucro operacional** = receitas (caixa do dia + vendas das maquininhas) − despesas operacionais (pela data da compra, incluindo as taxas das maquininhas). **Saldo do mês** = lucro operacional − retiradas pessoais. Faturas de cartão não entram: cada compra no crédito já conta no dia em que foi feita.
 
 ## Decisões técnicas
 
 ### Dados e regras do negócio
 
-- **Valores em centavos (inteiros)**: evita erros de ponto flutuante do JavaScript (`0.1 + 0.2 !== 0.3`).
-- **Datas no padrão ISO (AAAA-MM-DD)**: ficam em ordem cronológica e são fáceis de filtrar por mês; o formato brasileiro aparece só na tela.
-- **Lucro por regime de competência**: a compra no cartão conta no mês em que foi feita; a fatura é só um lembrete de pagamento, para não contar duas vezes.
-- **Fechamento com PUT na data**: cada dia tem um único fechamento; enviar de novo corrige em vez de duplicar (idempotência).
-- **Total do caixa calculado, não guardado**: evita que o total fique diferente da soma de cartão, Pix e dinheiro.
-- **Contas a pagar com `UNION ALL`**: boletos e faturas ficam em tabelas diferentes, mas o banco junta e ordena as duas numa lista só.
-- **Diferença de dias em UTC**: no horário local um dia pode ter 23 ou 25 horas (horário de verão), o que faria a conta errar por um dia.
-- **Data de hoje como parâmetro**: a regra de "vencida / vence em breve" recebe a data de hoje, então os testes simulam qualquer dia, inclusive os limites (0, 7 e 8 dias).
-- **SQLite**: o sistema é usado por poucas pessoas em um comércio pequeno; não exige servidor de banco e simplifica testes e deploy. Como o SQL está isolado no repositório, migrar para MySQL ou PostgreSQL mexeria só nessa camada.
+- **Valores em centavos (inteiros):** evita erros de ponto flutuante do JavaScript (`0.1 + 0.2 !== 0.3`). Nos arquivos importados, "1.234,56" vira centavos pelo texto, nunca multiplicando por 100.
+- **Datas no padrão ISO (AAAA-MM-DD):** ficam em ordem cronológica e são fáceis de filtrar por mês; o formato brasileiro aparece só na tela.
+- **Lucro por regime de competência:** a compra no cartão conta no mês em que foi feita; a fatura é só um lembrete de pagamento, para não contar duas vezes.
+- **Comércio e casa separados:** uma compra no mercado pode ter as duas coisas. Cada despesa tem itens com tipo (trabalho ou pessoal) e categoria; o lucro considera só o comércio.
+- **Importações idempotentes:** importar de novo o mesmo relatório substitui o período dentro de uma transação, e a nota fiscal tem índice único pela chave de acesso de 44 dígitos (o banco recusa a segunda cópia, mesmo que duas telas salvem ao mesmo tempo).
+- **Prévia sem estado:** a prévia e a confirmação leem o mesmo arquivo de novo; o servidor não guarda nada entre um passo e outro, e os valores sempre vêm do arquivo, nunca da tela.
+- **Desconto da nota rateado sem perder centavo:** o desconto é distribuído entre os produtos pelo método do maior resto, para a soma das categorias bater exatamente com o total da nota.
+- **Memória de categorias:** a escolha da pessoa fica guardada pelo código de barras (ou pela descrição), e a próxima nota já vem classificada. O sistema melhora com o uso sem treinar nenhum modelo.
+- **Fechamento com PUT na data:** cada dia tem um único fechamento; enviar de novo corrige em vez de duplicar.
+- **Contas a pagar com `UNION ALL`:** boletos e faturas ficam em tabelas diferentes, mas o banco junta e ordena as duas numa lista só.
+- **SQLite:** o sistema é usado por poucas pessoas em um comércio pequeno; não exige servidor de banco e simplifica testes e deploy. Como o SQL está isolado no repositório, migrar para MySQL ou PostgreSQL mexeria só nessa camada.
 
 ### Arquitetura e testes
 
-- **`app.js` separado de `server.js`**: o `app.js` define as rotas e o `server.js` só liga o servidor. Assim os testes usam a API sem abrir uma porta de rede.
-- **Dependências injetadas**: o app recebe o banco e o provedor de IA de fora. Os testes usam um banco em memória e um provedor de IA falso, rápidos e sem tocar nos dados reais nem precisar de IA instalada.
-- **CI no Node 20 e 22**: garante que o código no GitHub sempre passa nos testes, nas duas versões suportadas.
+- **`app.js` separado de `server.js`:** os testes usam a API sem abrir uma porta de rede.
+- **Dependências injetadas:** o app recebe o banco e o provedor de IA de fora. Os testes usam um banco em memória e um provedor de IA falso, rápidos e sem tocar nos dados reais.
+- **Arquivos fictícios no formato dos reais:** os leitores de CSV e de nota fiscal são testados com arquivos inventados que imitam a codificação (UTF-8 com BOM, Latin-1), o separador e as colunas dos relatórios de verdade.
+- **CI no Node 20 e 22:** garante que o código no GitHub sempre passa nos testes, nas duas versões suportadas.
 
 ### Segurança
 
-- **Senha só como hash bcrypt**: o sistema nunca guarda a senha. O bcrypt é lento de propósito e usa salt, o que torna inviável descobrir a senha a partir do hash.
-- **Login por token JWT**: a API não guarda sessões; o token é assinado com um segredo do servidor, vale 30 dias (para não pedir senha toda hora no celular) e o algoritmo é fixado na verificação.
-- **Segredos fora do código**: hash e segredo ficam no `.env` (fora do Git); o repositório só tem o `.env.example`. Sem configuração, o servidor se recusa a subir (falha cedo) em vez de ficar aberto.
-- **Limite de tentativas no login**: dificulta adivinhar a senha testando várias.
-- **Proteção contra XSS**: textos digitados entram na página só com `textContent` (nunca `innerHTML`) e o cabeçalho Content-Security-Policy só permite scripts do próprio servidor.
-- **Dados reais fora do repositório**: o banco local fica no `.gitignore`; exemplos e prints usam dados fictícios.
+- **Senha só como hash bcrypt** e **login por token JWT**, com o algoritmo fixado na verificação.
+- **Segredos fora do código:** hash e segredo ficam no `.env` (fora do Git). Sem configuração, o servidor se recusa a subir.
+- **Limite de tentativas no login** e **limite de tamanho por rota:** corpos grandes só nas rotas de arquivo, depois do login.
+- **Proteção contra XSS:** textos (inclusive o conteúdo dos arquivos importados) entram na página só com `textContent`, e o cabeçalho Content-Security-Policy só permite scripts do próprio servidor.
+- **Dados reais fora do repositório:** o banco e os backups ficam no `.gitignore`; exemplos, testes e prints usam dados fictícios.
 
 ### Tela
 
-- **Sem framework**: são poucas telas e o Express já entrega os arquivos; sem etapa de build e sem segundo deploy. O CSS é escrito primeiro para o celular.
-- **Reais para centavos pelo texto**: "340,50" é separado na vírgula e vira 34050, sem multiplicar por 100 (em ponto flutuante, 0,29 × 100 dá 28,999...). As funções de formato rodam no navegador e nos testes do Jest.
+- **Sem framework:** são poucas telas e o Express já entrega os arquivos; sem etapa de build.
+- **Responsiva, mobile-first:** o CSS base é o do celular, e a partir de 1024 px a mesma página ganha menu lateral e blocos lado a lado com CSS Grid.
+- **Paleta sóbria (60-30-10):** 60% neutro, 30% marrom, 10% mostarda só em destaques; verde e vermelho só para valores. A identidade do comércio foi mantida, mas os números é que chamam atenção. Nenhuma informação depende só da cor (lucro tem seta e palavra, aba ativa tem traço e negrito).
 
 ### IA
 
-- **IA local (Ollama)**: os dados financeiros não saem do computador e não há custo por uso. A troca é a velocidade: 20 a 60 segundos por resposta no processador.
-- **Provedor de IA como interface**: o serviço depende de `gerarJSON` e `estaDisponivel`, não do Ollama; trocar de provedor mexe num arquivo só.
-- **Conferência contra alucinação**: no "Explicar o mês", o texto só é aceito se cada valor e porcentagem citados estiverem entre os calculados, se não trocar lucro por prejuízo e se não chamar de parcial um mês completo (ou o contrário).
-- **Agente com laço próprio em JSON Schema**: o "tool calling" nativo do Ollama fez o qwen3:4b pensar em voz alta mesmo com `think: false` (quase 5 minutos numa pergunta). Com cada passo em formato fixo (`usar_ferramenta` ou `responder`), a pergunta leva cerca de 45 segundos. O conceito é o mesmo: a IA decide, o código executa.
-- **Filtros que a pergunta não pediu são descartados**: nos testes com o modelo real, a IA inventou um filtro de lugar ("bar do dono"), a busca voltou vazia e a resposta dizia "você não gastou com bebidas", com números verdadeiros para o filtro errado. Agora o código só mantém a categoria ou o lugar se a pergunta falar dele.
-- **Totais já somados nas ferramentas**: para "onde comprei mais?", a ferramenta devolve o total por lugar e por categoria; a IA compara, mas não soma.
-- **O obrigatório fica no código, não no prompt**: quando o mês ainda está em andamento, o código garante que a resposta diga que os números são parciais, mesmo que a IA esqueça.
-- **Registros (observabilidade)**: cada pergunta ao agente guarda as ferramentas, os parâmetros, o tempo de cada passo e se a resposta foi aprovada, para entender e corrigir o que ele faz.
+- **IA local (Ollama):** os dados financeiros não saem do computador e não há custo por uso. A troca é a velocidade: 20 a 80 segundos por resposta no processador.
+- **Provedor de IA como interface:** o serviço depende de `gerarJSON` e `estaDisponivel`, não do Ollama; trocar de provedor mexe num arquivo só.
+- **A categoria decide o tipo:** quando a IA sugere uma categoria que só existe para o comércio (ou só para a casa), o código corrige o tipo, em vez de confiar nos dois campos separados.
+- **Conferência contra alucinação:** no "Explicar o mês", o texto só é aceito se cada valor e porcentagem citados estiverem entre os calculados e se não trocar lucro por prejuízo.
+- **Agente com laço próprio em JSON Schema:** o "tool calling" nativo do Ollama fez o qwen3:4b pensar em voz alta mesmo com `think: false` (quase 5 minutos numa pergunta). Com cada passo em formato fixo (`usar_ferramenta` ou `responder`), a pergunta leva cerca de 1 minuto.
+- **Filtros que a pergunta não pediu são descartados:** nos testes com o modelo real, a IA inventou um filtro de lugar, a busca voltou vazia e a resposta dizia "você não gastou com bebidas". Agora o código só mantém a categoria ou o lugar se a pergunta falar dele.
+- **Registros (observabilidade):** cada pergunta ao assistente guarda as ferramentas, os parâmetros, o tempo de cada passo e se a resposta foi aprovada.
 
 ## Como usei IA no desenvolvimento
 
@@ -226,12 +243,14 @@ Desenvolvi o projeto com a ajuda de um assistente de programação com IA (Claud
 
 - Cada etapa começava com o plano explicado, e só seguia depois da minha aprovação.
 - Revisei, testei e aprovei cada commit. Nada foi enviado sem passar pelos testes automáticos e pelo meu ok.
-- As regras do negócio vieram das conversas com meus pais e da minha experiência no atendimento do comércio: as categorias de despesa, as formas de pagamento, o caixa do dia e o tratamento das faturas dos cartões.
+- As regras do negócio vieram das conversas com meus pais e da minha experiência no atendimento do comércio: as categorias, as formas de pagamento, as maquininhas, o caixa do dia e a separação entre os gastos do comércio e os da casa.
+- Os leitores de arquivo foram conferidos com os relatórios reais do comércio, sem que nenhum dado real entrasse no repositório.
 - Ao fim de cada etapa, fiz um resumo de estudo para entender e conseguir explicar as decisões técnicas.
 
 ## Limitações conhecidas
 
-- **Velocidade da IA**: de 20 a 60 segundos por resposta, porque o modelo roda no processador. Uma placa de vídeo ou um modelo na nuvem deixariam bem mais rápido, ao custo de privacidade ou dinheiro.
-- **A IA depende do computador ligado**: o Ollama roda no notebook. O resto do sistema funciona sem ela.
-- **Agente ao listar contas**: às vezes cita a conta e o vencimento, mas não o valor.
-- **Um único acesso**: uma senha para o comércio, sem usuários separados (suficiente para um negócio familiar).
+- **Velocidade da IA:** de 20 a 80 segundos por resposta, porque o modelo roda no processador. Uma placa de vídeo ou um modelo na nuvem deixariam bem mais rápido, ao custo de privacidade ou dinheiro.
+- **A IA depende do computador ligado:** o Ollama roda no notebook. O resto do sistema funciona sem ela.
+- **Assistente ao listar contas:** às vezes cita a conta e o vencimento, mas não o valor.
+- **Formatos de arquivo fixos:** os leitores conhecem os relatórios da Stone e da Getnet e a página de consulta da NFC-e no layout usado pela Fazenda estadual. Outro formato precisa de um leitor novo.
+- **Um único acesso:** uma senha para o comércio, sem usuários separados (suficiente para um negócio familiar).

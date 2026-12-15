@@ -773,12 +773,13 @@
       li.append(criar('span', '', nome), criar('strong', '', centavosParaReais(valor)));
       return li;
     });
-    if (semCategoria) linhas.push(criar('li', 'nota-pendente', `${semCategoria} produto(s) sem categoria`));
+    const produtos = (n) => `${n} ${n === 1 ? 'produto' : 'produtos'}`;
+    if (semCategoria) linhas.push(criar('li', 'nota-pendente', `${produtos(semCategoria)} sem categoria`));
     $('nota-resumo').replaceChildren(...linhas);
 
     const botaoIA = $('nota-botao-ia');
     botaoIA.hidden = !iaLigada || semCategoria === 0;
-    botaoIA.textContent = `Sugerir com IA a categoria dos ${semCategoria} sem categoria`;
+    botaoIA.textContent = `Sugerir com IA a categoria (${produtos(semCategoria)})`;
   }
 
   function linhaDoProduto(item) {
