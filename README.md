@@ -36,13 +36,21 @@ Prints do modo demonstração, com **dados fictícios**. No notebook, menu later
 |---|---|
 | ![Nota fiscal do mercado](docs/prints/notebook-nota-fiscal.png) | ![Preencher com IA](docs/prints/notebook-preencher-ia.png) |
 
+| Extrato do banco | Fatura do cartão em PDF |
+|---|---|
+| ![Extrato do banco](docs/prints/notebook-extrato.png) | ![Fatura do cartão em PDF](docs/prints/notebook-fatura.png) |
+
 | Fechamento de caixa | Contas a pagar |
 |---|---|
 | ![Fechamento de caixa](docs/prints/notebook-caixa.png) | ![Contas a pagar](docs/prints/notebook-contas.png) |
 
-| Assistente | Celular: visão geral | Celular: explicar o mês | Celular: contas |
-|---|---|---|---|
-| ![Assistente](docs/prints/notebook-assistente.png) | ![Visão geral no celular](docs/prints/celular-visao-geral.png) | ![Explicar o mês](docs/prints/celular-explicar.png) | ![Contas no celular](docs/prints/celular-contas.png) |
+| Assistente | Celular: visão geral | Celular: explicar o mês |
+|---|---|---|
+| ![Assistente](docs/prints/notebook-assistente.png) | ![Visão geral no celular](docs/prints/celular-visao-geral.png) | ![Explicar o mês](docs/prints/celular-explicar.png) |
+
+| Celular: contas | Celular: contas fixas |
+|---|---|
+| ![Contas no celular](docs/prints/celular-contas.png) | ![Contas fixas no celular](docs/prints/celular-contas-fixas.png) |
 
 ## Como a IA é usada
 
