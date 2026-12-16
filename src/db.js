@@ -10,9 +10,12 @@ const { createClient } = require('@libsql/client');
 // Cada gasto é do comércio (trabalho) ou da casa (pessoal), e cada tipo tem as suas categorias.
 // "Outros" existe nos dois: a categoria só faz sentido junto com o tipo.
 const TIPOS = ['trabalho', 'pessoal'];
+// Custos da conta do comércio que aparecem no extrato: tarifas, juros do cheque especial, IOF e
+// as parcelas do empréstimo.
+const CATEGORIA_BANCO = 'Banco (tarifas, juros e empréstimo)';
 const CATEGORIAS = {
   trabalho: ['Alimentos', 'Bebidas', 'Quentinhas', 'Descartáveis', 'Gás', 'Limpeza', 'Internet',
-    'Taxas e impostos (MEI)', 'Outros'],
+    'Taxas e impostos (MEI)', CATEGORIA_BANCO, 'Outros'],
   pessoal: ['Moradia', 'Contas da casa', 'Mercado da casa', 'Farmácia e saúde', 'Transporte e combustível',
     'Lazer', 'Pets', 'Outros'],
 };
@@ -32,9 +35,40 @@ const CATEGORIA_TAXAS = 'Taxas das maquininhas';
 // Contas fixas (todo mês): fatura de cartão, conta que a pessoa paga (boleto/Pix) ou débito automático.
 const FORMAS_CONTA_FIXA = ['fatura', 'boleto', 'debito_automatico'];
 
+// O que cada lançamento do extrato virou ao importar.
+const RESULTADOS_EXTRATO = ['venda', 'nao_e_venda', 'maquininha', 'ignorado', 'conta_paga', 'despesa'];
+
 // Monta a lista para o CHECK do SQL: 'Alimentos', 'Bebidas', ...
 // (Os valores são fixos, escritos aqui no código: nunca vêm do usuário.)
 const listaSql = (valores) => valores.map((v) => `'${v}'`).join(', ');
+
+// O CHECK das categorias fica gravado na tabela quando ela é criada. Se uma categoria nova
+// entra na lista (ex.: a do banco), as tabelas antigas continuariam recusando o nome novo.
+// O SQLite não altera um CHECK: o jeito é recriar a tabela com o SQL novo e copiar os dados.
+async function criarTabelaComCategorias(db, tabela, sqlCriacao) {
+  const { rows } = await db.execute({ sql: "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", args: [tabela] });
+  if (rows.length === 0) {
+    await db.execute(sqlCriacao);
+    return;
+  }
+  const desatualizada = TODAS_AS_CATEGORIAS.some((categoria) => !rows[0].sql.includes(`'${categoria}'`));
+  if (!desatualizada) return;
+
+  const colunas = (await db.execute(`PRAGMA table_info(${tabela})`)).rows.map((c) => c.name).join(', ');
+  // Desliga as chaves estrangeiras só durante a troca: apagar a tabela antiga não pode
+  // apagar em cascata nem recusar as linhas que apontam para ela.
+  await db.execute('PRAGMA foreign_keys = OFF');
+  try {
+    await db.batch([
+      sqlCriacao.replace(`CREATE TABLE IF NOT EXISTS ${tabela}`, `CREATE TABLE ${tabela}_nova`),
+      `INSERT INTO ${tabela}_nova (${colunas}) SELECT ${colunas} FROM ${tabela}`,
+      `DROP TABLE ${tabela}`,
+      `ALTER TABLE ${tabela}_nova RENAME TO ${tabela}`,
+    ], 'write');
+  } finally {
+    await db.execute('PRAGMA foreign_keys = ON');
+  }
+}
 
 async function criarBanco(url) {
   const db = createClient({ url });
@@ -87,7 +121,7 @@ async function criarBanco(url) {
   // Alimentos e R$ 100 de Bebidas). Uma despesa sem divisão tem um item só, com o total.
   // ON DELETE CASCADE: ao apagar a despesa, os itens dela saem junto.
   // O CHECK garante que a categoria pertence ao tipo (Alimentos só existe em trabalho).
-  await db.execute(`
+  await criarTabelaComCategorias(db, 'despesa_itens', `
     CREATE TABLE IF NOT EXISTS despesa_itens (
       id              INTEGER PRIMARY KEY AUTOINCREMENT,
       despesa_id      INTEGER NOT NULL REFERENCES despesas(id) ON DELETE CASCADE,
@@ -113,7 +147,7 @@ async function criarBanco(url) {
 
   // Memória de categorias: como cada produto foi classificado da última vez.
   // chave: "ean:7890000000017" (código de barras) ou "desc:CEBOLA NAC KG" (sem código).
-  await db.execute(`
+  await criarTabelaComCategorias(db, 'memoria_categorias', `
     CREATE TABLE IF NOT EXISTS memoria_categorias (
       chave          TEXT PRIMARY KEY,
       tipo           TEXT NOT NULL CHECK (tipo IN (${listaSql(TIPOS)})),
@@ -166,7 +200,7 @@ async function criarBanco(url) {
   // dia_vencimento NULL = conta sem dia certo (ex.: celular). valor_centavos NULL = valor muda todo mês.
   // inicio_mes: primeiro mês em que o sistema cria a conta (AAAA-MM). Fatura não tem categoria:
   // ela é só o lembrete de pagamento; as compras do cartão é que são despesas.
-  await db.execute(`
+  await criarTabelaComCategorias(db, 'contas_fixas', `
     CREATE TABLE IF NOT EXISTS contas_fixas (
       id              INTEGER PRIMARY KEY AUTOINCREMENT,
       nome            TEXT    NOT NULL,
@@ -202,6 +236,44 @@ async function criarBanco(url) {
     )
   `);
 
+  // Extrato do banco: cada lançamento já importado, para importar de novo (ou um extrato que
+  // pega dias já importados) sem duplicar. O arquivo do banco não tem um código por lançamento:
+  // a "impressão" é um resumo (hash) da data, histórico, documento, valor e saldo da linha.
+  // resultado: o que virou. As vendas (Pix recebidos) ficam aqui para somar o Pix de cada dia.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS extrato_lancamentos (
+      impressao       TEXT    PRIMARY KEY,
+      data            TEXT    NOT NULL,
+      historico       TEXT    NOT NULL,
+      valor_centavos  INTEGER NOT NULL CHECK (valor_centavos <> 0),
+      resultado       TEXT    NOT NULL CHECK (resultado IN (${listaSql(RESULTADOS_EXTRATO)})),
+      despesa_id      INTEGER REFERENCES despesas(id) ON DELETE SET NULL,
+      importado_em    TEXT    NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  await db.execute('CREATE INDEX IF NOT EXISTS idx_extrato_data ON extrato_lancamentos (data, resultado)');
+
+  // Memória do extrato: o que fazer com cada histórico da próxima vez (pela chave do histórico,
+  // sem números e datas). Ex.: Pix de um parente "não é venda"; "DEBITO AUT. ... ENERGIA" paga
+  // a conta fixa da luz; "PIX ENVIADO ... GAS" é despesa de Gás.
+  await criarTabelaComCategorias(db, 'extrato_memoria', `
+    CREATE TABLE IF NOT EXISTS extrato_memoria (
+      chave          TEXT    PRIMARY KEY,
+      acao           TEXT    NOT NULL CHECK (acao IN ('nao_e_venda', 'ignorar', 'despesa', 'conta_fixa')),
+      tipo           TEXT,
+      categoria      TEXT,
+      conta_fixa_id  INTEGER REFERENCES contas_fixas(id) ON DELETE CASCADE,
+      atualizado_em  TEXT    NOT NULL DEFAULT (datetime('now')),
+      CHECK (
+        (acao IN ('nao_e_venda', 'ignorar') AND tipo IS NULL AND conta_fixa_id IS NULL)
+        OR (acao = 'conta_fixa' AND conta_fixa_id IS NOT NULL AND tipo IS NULL)
+        OR (acao = 'despesa' AND conta_fixa_id IS NULL AND (
+          (tipo = 'trabalho' AND categoria IN (${listaSql(CATEGORIAS.trabalho)}))
+          OR (tipo = 'pessoal' AND categoria IN (${listaSql(CATEGORIAS.pessoal)}))))
+      )
+    )
+  `);
+
   // Registros da IA (observabilidade): cada pergunta ao agente, as ferramentas que ele usou,
   // o tempo e se a resposta foi aprovada. Ficam só no banco local (nunca no repositório).
   await db.execute(`
@@ -223,6 +295,6 @@ async function criarBanco(url) {
 }
 
 module.exports = {
-  FORMAS_CONTA_FIXA,
+  FORMAS_CONTA_FIXA, CATEGORIA_BANCO, RESULTADOS_EXTRATO,
   criarBanco, TIPOS, CATEGORIAS, TODAS_AS_CATEGORIAS, FORMAS_PAGAMENTO, MAQUINAS, FORMAS_MAQUININHA, CATEGORIA_TAXAS,
 };

@@ -13,7 +13,7 @@
   // As mesmas listas do servidor (src/db.js). O servidor confere de novo ao salvar.
   const CATEGORIAS = {
     trabalho: ['Alimentos', 'Bebidas', 'Quentinhas', 'Descartáveis', 'Gás', 'Limpeza', 'Internet',
-      'Taxas e impostos (MEI)', 'Outros'],
+      'Taxas e impostos (MEI)', 'Banco (tarifas, juros e empréstimo)', 'Outros'],
     pessoal: ['Moradia', 'Contas da casa', 'Mercado da casa', 'Farmácia e saúde', 'Transporte e combustível',
       'Lazer', 'Pets', 'Outros'],
   };
@@ -1132,9 +1132,13 @@
       for (const { id, campo } of CAMPOS_CAIXA) {
         $(id).value = existente ? centavosParaCampo(existente[campo]) : '';
       }
-      $('caixa-situacao').textContent = existente
-        ? `O caixa de ${dataParaBr(data)} já foi salvo. Se precisar, corrija e salve de novo.`
-        : `Ainda não tem caixa salvo em ${dataParaBr(data)}.`;
+      // Dia criado pela importação do extrato: só o Pix veio do banco; o dinheiro ainda é zero.
+      const soPix = existente && existente.dinheiro_centavos === 0 && existente.pix_conta_centavos > 0;
+      $('caixa-situacao').textContent = !existente
+        ? `Ainda não tem caixa salvo em ${dataParaBr(data)}.`
+        : soPix
+          ? `O Pix de ${dataParaBr(data)} veio do extrato. Falta digitar o dinheiro do dia.`
+          : `O caixa de ${dataParaBr(data)} já foi salvo. Se precisar, corrija e salve de novo.`;
     } catch (erro) {
       $('caixa-situacao').textContent = '';
       mostrarErros($('erro-caixa'), problemasDoErro(erro));
@@ -1256,6 +1260,162 @@
         await carregarCaixa();
       } catch (erro) {
         mostrarErros($('erro-importar'), problemasDoErro(erro));
+      }
+    });
+  });
+
+  // ---------- Importar extrato do banco ----------
+
+  let extratoAtual = null; // { arquivo, previa }: o arquivo vai de novo na confirmação
+  const ORIGENS_EXTRATO = { memoria: 'lembrado', valor: 'mesmo valor da conta', regra: 'sugestão' };
+  const dataCurta = (iso) => dataParaBr(iso).slice(0, 5);
+
+  function limparExtrato() {
+    extratoAtual = null;
+    $('form-extrato').reset();
+    $('extrato-previa').hidden = true;
+    $('extrato-situacao').textContent = '';
+    mostrarErros($('erro-extrato'), []);
+  }
+
+  function textoDoLancamento(item) {
+    const texto = criar('div', 'produto-texto');
+    texto.append(
+      criar('span', 'produto-descricao', item.historico),
+      criar('span', 'dica', `${dataCurta(item.data)} · ${centavosParaReais(Math.abs(item.valor_centavos))}`
+        + `${item.sugestao.origem ? ` · ${ORIGENS_EXTRATO[item.sugestao.origem]}` : ''}`),
+    );
+    if (item.sugestao.alerta) texto.append(criar('span', 'alerta-extrato', item.sugestao.alerta));
+    return texto;
+  }
+
+  // O que fazer com uma saída: pagar uma conta a pagar, virar despesa de uma categoria ou ignorar.
+  function seletorDaSaida(item, contas) {
+    const select = criar('select', 'item-categoria');
+    select.setAttribute('aria-label', `O que é: ${item.historico}`);
+    select.append(new Option('Escolha o que é', ''));
+    if (contas.length) {
+      const grupo = document.createElement('optgroup');
+      grupo.label = 'Pagamento de conta a pagar';
+      for (const c of contas) {
+        const valor = c.valor_centavos == null ? 'valor a informar' : centavosParaReais(c.valor_centavos);
+        grupo.append(new Option(`${c.descricao} (${valor})`, `conta|${c.tipo}|${c.id}`));
+      }
+      select.append(grupo);
+    }
+    for (const tipo of Object.keys(CATEGORIAS)) {
+      const grupo = document.createElement('optgroup');
+      grupo.label = `Despesa: ${NOMES_DOS_TIPOS[tipo]}`;
+      for (const categoria of CATEGORIAS[tipo]) grupo.append(new Option(categoria, `despesa|${tipo}|${categoria}`));
+      select.append(grupo);
+    }
+    select.append(new Option('Ignorar (já lançado ou não é despesa)', 'ignorar'));
+
+    const s = item.sugestao;
+    if (s.acao === 'pagar_conta') select.value = `conta|${s.conta.tipo}|${s.conta.id}`;
+    else if (s.acao === 'despesa') select.value = `despesa|${s.tipo}|${s.categoria}`;
+    else if (s.acao === 'ignorar') select.value = 'ignorar';
+    select.dataset.indice = item.indice;
+    return select;
+  }
+
+  function mostrarPreviaExtrato(previa) {
+    const resumo = [
+      `${previa.arquivo} · ${dataCurta(previa.periodo.inicio)} a ${dataCurta(previa.periodo.fim)} · ${previa.lancamentos} lançamentos`,
+      `Pix recebidos (vendas): ${previa.vendas.quantidade}, ${centavosParaReais(previa.vendas.total_centavos)}`,
+    ];
+    if (previa.maquininha) resumo.push(`Repasses das maquininhas: ${previa.maquininha} (não entram: já vêm dos relatórios)`);
+    if (previa.ja_importados) resumo.push(`Já importados antes: ${previa.ja_importados} (ficam de fora)`);
+    const trocados = previa.pix_por_dia.filter((d) => d.antes_centavos > 0 && d.antes_centavos !== d.depois_centavos);
+    if (trocados.length) {
+      resumo.push(`Pix na conta digitado que será trocado pelo do extrato: ${trocados
+        .map((d) => `${dataCurta(d.data)} ${centavosParaReais(d.antes_centavos)} → ${centavosParaReais(d.depois_centavos)}`).join('; ')}`);
+    }
+    $('extrato-resumo').replaceChildren(...resumo.map((t) => criar('li', 'item-previa', t)));
+
+    const entradasParaConferir = previa.itens.filter((i) => i.valor_centavos > 0
+      && ['venda', 'nao_e_venda'].includes(i.sugestao.acao) && (i.sugestao.alerta || i.sugestao.origem));
+    $('extrato-bloco-pix').hidden = entradasParaConferir.length === 0;
+    $('extrato-pix').replaceChildren(...entradasParaConferir.map((item) => {
+      const li = criar('li', 'item-extrato');
+      const rotulo = criar('label', 'marcar-extrato');
+      const caixa = criar('input');
+      caixa.type = 'checkbox';
+      caixa.checked = item.sugestao.acao === 'nao_e_venda';
+      caixa.dataset.indice = item.indice;
+      rotulo.append(caixa, document.createTextNode(' Não é venda'));
+      li.append(textoDoLancamento(item), rotulo);
+      return li;
+    }));
+
+    const saidas = previa.itens.filter((i) => i.valor_centavos < 0);
+    $('extrato-bloco-saidas').hidden = saidas.length === 0;
+    $('extrato-saidas').replaceChildren(...saidas.map((item) => {
+      const li = criar('li', 'item-extrato');
+      li.append(textoDoLancamento(item), seletorDaSaida(item, previa.contas));
+      return li;
+    }));
+  }
+
+  // Decisões da tela: os Pix conferidos e o que foi escolhido em cada saída.
+  function decisoesDoExtrato() {
+    const decisoes = [];
+    for (const caixa of $('extrato-pix').querySelectorAll('input[type=checkbox]')) {
+      decisoes.push({ indice: Number(caixa.dataset.indice), acao: caixa.checked ? 'nao_e_venda' : 'venda' });
+    }
+    const faltando = [];
+    for (const select of $('extrato-saidas').querySelectorAll('select')) {
+      const indice = Number(select.dataset.indice);
+      const [acao, a, b] = select.value.split('|');
+      if (!select.value) faltando.push(select.getAttribute('aria-label').replace('O que é: ', ''));
+      else if (acao === 'conta') decisoes.push({ indice, acao: 'pagar_conta', conta_tipo: a, conta_id: Number(b) });
+      else if (acao === 'despesa') decisoes.push({ indice, acao: 'despesa', tipo: a, categoria: b });
+      else decisoes.push({ indice, acao: 'ignorar' });
+    }
+    return { decisoes, faltando };
+  }
+
+  $('extrato-arquivo').addEventListener('change', async (evento) => {
+    const [arquivo] = evento.target.files;
+    $('extrato-previa').hidden = true;
+    mostrarErros($('erro-extrato'), []);
+    if (!arquivo) return;
+
+    $('extrato-situacao').textContent = 'Lendo o extrato…';
+    try {
+      const enviado = { nome: arquivo.name, conteudo_base64: paraBase64(await arquivo.arrayBuffer()) };
+      const { corpo } = await Api.chamar('POST', '/extrato/previa', { arquivo: enviado });
+      extratoAtual = { arquivo: enviado, previa: corpo };
+      mostrarPreviaExtrato(corpo);
+      $('extrato-situacao').textContent = corpo.itens.length ? 'Confira antes de importar:' : 'Tudo deste extrato já foi importado.';
+      $('extrato-previa').hidden = corpo.itens.length === 0;
+    } catch (erro) {
+      extratoAtual = null;
+      $('extrato-situacao').textContent = '';
+      mostrarErros($('erro-extrato'), problemasDoErro(erro));
+    }
+  });
+
+  $('extrato-cancelar').addEventListener('click', limparExtrato);
+
+  $('form-extrato').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    if (!extratoAtual) return;
+    const { decisoes, faltando } = decisoesDoExtrato();
+    if (faltando.length) {
+      mostrarErros($('erro-extrato'), faltando.map((h) => `Escolha o que é: ${h}`));
+      return;
+    }
+    mostrarErros($('erro-extrato'), []);
+    await enquantoSalva(evento.target, async () => {
+      try {
+        const { corpo } = await Api.chamar('POST', '/extrato', { arquivo: extratoAtual.arquivo, decisoes });
+        mostrarAviso(`Extrato importado ✓ Pix de ${corpo.dias_com_pix} dia(s): ${centavosParaReais(corpo.vendas.total_centavos)}`
+          + ` · ${corpo.contas_pagas} conta(s) paga(s) · ${corpo.despesas_criadas} despesa(s)`);
+        limparExtrato();
+        await carregarCaixa();
+      } catch (erro) {
+        mostrarErros($('erro-extrato'), problemasDoErro(erro));
       }
     });
   });

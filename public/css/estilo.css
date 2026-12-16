@@ -876,3 +876,22 @@ textarea:focus { outline: none; border-color: var(--madeira); box-shadow: 0 0 0 
 .campo-dinheiro-pequeno { flex: 1 1 140px; }
 .campo-dinheiro-pequeno input { min-height: 42px; font-size: 1.05rem; padding-left: 40px; }
 .conta-acoes .botao-link { margin-top: 0; }
+
+/* Importação do extrato */
+#form-extrato { margin-top: 18px; }
+.titulo-extrato { margin: 18px 0 2px; font-size: 0.95rem; }
+.lista-extrato { list-style: none; margin: 8px 0 14px; padding: 0; }
+.item-extrato {
+  display: grid; grid-template-columns: 1fr; gap: 6px;
+  padding: 0.6rem 0; border-bottom: 1px solid var(--linha);
+}
+.item-extrato .produto-descricao { overflow-wrap: anywhere; }
+.item-extrato select { width: 100%; }
+.alerta-extrato { display: block; color: #9a5b00; font-size: 0.8rem; font-weight: 600; }
+.marcar-extrato { display: flex; align-items: center; gap: 6px; font-weight: 600; margin: 0; }
+@media (min-width: 1024px) {
+  .item-extrato { grid-template-columns: minmax(0, 1fr) minmax(170px, 45%); align-items: center; gap: 14px; }
+}
+.marcar-extrato input[type="checkbox"] {
+  width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--verde);
+}

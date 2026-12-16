@@ -52,7 +52,7 @@ Ferramentas:
 ${DESCRICAO_FERRAMENTAS}
 
 Categorias do comércio: Alimentos (carne, frango, verdura, arroz), Bebidas (cerveja, refrigerante, água), Quentinhas (embalagens de quentinha),
-Descartáveis (copos, guardanapos, sacolas), Gás (botijão), Limpeza, Internet, Taxas e impostos (MEI), Outros.
+Descartáveis (copos, guardanapos, sacolas), Gás (botijão), Limpeza, Internet, Taxas e impostos (MEI), Banco (tarifas, juros e empréstimo), Outros.
 Taxas das maquininhas (Stone, Getnet): também é despesa do comércio, mas só aparece no resumo_do_mes, nas saídas por categoria.
 Categorias pessoais: Moradia (condomínio), Contas da casa (luz, gás, internet, celular), Mercado da casa, Farmácia e saúde,
 Transporte e combustível (gasolina), Lazer, Pets, Outros.

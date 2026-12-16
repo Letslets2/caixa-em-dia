@@ -49,7 +49,7 @@ Campos:
 - categoria: se uso = "trabalho", uma destas: ${CATEGORIAS.trabalho.join(', ')}.
   Alimentos = carne, frango, peixe, verdura, arroz, feijão, temperos. Bebidas = cerveja, refrigerante, água, suco.
   Quentinhas = embalagens/marmitas para quentinha. Descartáveis = copos, guardanapos, sacolas, palitos.
-  Gás = botijão de gás do comércio. Taxas e impostos (MEI) = DAS do MEI, taxas.
+  Gás = botijão de gás do comércio. Taxas e impostos (MEI) = DAS do MEI, taxas. Banco (tarifas, juros e empréstimo) = tarifas, juros, IOF e parcela de empréstimo da conta do comércio.
   Se uso = "pessoal", uma destas: ${CATEGORIAS.pessoal.join(', ')}.
   Moradia = condomínio, aluguel da casa. Contas da casa = luz, gás, internet e celular de casa.
   Transporte e combustível = gasolina, uber, ônibus. Pets = ração, veterinário. Para fatura, "".

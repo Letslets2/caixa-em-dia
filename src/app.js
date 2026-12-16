@@ -29,6 +29,9 @@ const { criarRotasContasAPagar } = require('./rotas/contasAPagar');
 const { criarContasFixasRepositorio } = require('./repositorios/contasFixasRepositorio');
 const { criarContasFixasServico } = require('./servicos/contasFixasServico');
 const { criarRotasContasFixas } = require('./rotas/contasFixas');
+const { criarExtratoRepositorio } = require('./repositorios/extratoRepositorio');
+const { criarExtratoServico } = require('./servicos/extratoServico');
+const { criarRotasExtrato } = require('./rotas/extrato');
 const { criarAutenticacaoServico } = require('./servicos/autenticacaoServico');
 const { criarRotasLogin } = require('./rotas/login');
 const { criarExigirLogin } = require('./middlewares/exigirLogin');
@@ -67,7 +70,7 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
   // Limite padrão de 100 KB. As importações de arquivos têm um limite maior, aplicado só
   // nas rotas delas e depois do login (veja rotas/vendas.js e rotas/notas.js).
   const jsonPadrao = express.json();
-  const ROTAS_DE_ARQUIVO = ['/vendas-maquininhas', '/notas'];
+  const ROTAS_DE_ARQUIVO = ['/vendas-maquininhas', '/notas', '/extrato'];
   app.use((req, res, next) => (
     ROTAS_DE_ARQUIVO.some((rota) => req.path.startsWith(rota)) ? next() : jsonPadrao(req, res, next)
   ));
@@ -110,6 +113,9 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
   app.use('/contas-fixas', criarRotasContasFixas(contasFixasServico));
   const contasAPagarServico = criarContasAPagarServico(criarContasAPagarRepositorio(db), contasFixasServico.gerar);
   app.use('/contas-a-pagar', criarRotasContasAPagar(contasAPagarServico));
+  app.use('/extrato', criarRotasExtrato(criarExtratoServico({
+    repositorio: criarExtratoRepositorio(db), contasAPagarServico, despesasServico, faturasServico, contasFixasServico,
+  })));
   app.use('/ia', criarRotasIA(criarIAServico({
     provedor: ia,
     despesasRepositorio,

@@ -273,6 +273,33 @@
           <button type="button" class="botao-link" id="importar-cancelar">Cancelar</button>
         </div>
       </form>
+
+      <!-- Extrato da conta do banco: Pix recebidos viram o "Pix na conta" do dia; as saídas pagam
+           as contas a pagar ou viram despesas. Prévia primeiro, com as sugestões para conferir. -->
+      <form id="form-extrato" class="cartao" novalidate>
+        <h3 class="subtitulo-caixa">Importar extrato do banco</h3>
+        <p class="dica">Extrato da conta do Santander em CSV. Os Pix recebidos viram o Pix na conta de cada dia; as saídas
+          pagam as contas a pagar ou viram despesas. Importar de novo (ou um extrato que repete dias) não duplica.</p>
+        <label for="extrato-arquivo">Arquivo CSV</label>
+        <input id="extrato-arquivo" type="file" accept=".csv,text/csv">
+        <p class="ia-situacao" id="extrato-situacao" aria-live="polite"></p>
+        <ul class="erro" id="erro-extrato" hidden></ul>
+        <div id="extrato-previa" hidden>
+          <ul class="lista-previa" id="extrato-resumo"></ul>
+          <div id="extrato-bloco-pix">
+            <h4 class="titulo-extrato">Pix recebidos para conferir</h4>
+            <p class="dica">Marque o que não é venda (ex.: dinheiro da família). O sistema lembra nas próximas vezes.</p>
+            <ul class="lista-extrato" id="extrato-pix"></ul>
+          </div>
+          <div id="extrato-bloco-saidas">
+            <h4 class="titulo-extrato">Saídas da conta</h4>
+            <p class="dica">Confira o que cada saída é. O que você escolher fica lembrado para o próximo extrato.</p>
+            <ul class="lista-extrato" id="extrato-saidas"></ul>
+          </div>
+          <button type="submit" class="botao-principal">Importar extrato</button>
+          <button type="button" class="botao-link" id="extrato-cancelar">Cancelar</button>
+        </div>
+      </form>
     </section>
 
     <!-- ABA RESUMO -->
