@@ -5,7 +5,7 @@ const fs = require('fs');
 const { criarBanco } = require('./db');
 const { criarApp } = require('./app');
 const { criarProvedorOllama } = require('./ia/provedorOllama');
-const { fazerBackupDoDia } = require('./utils/backup');
+const { fazerBackupDoDia, pastaDoBackup } = require('./utils/backup');
 const { hoje } = require('./utils/datas');
 
 // Lê o arquivo .env (se existir) para as variáveis de ambiente.
@@ -32,8 +32,13 @@ async function iniciar() {
 
   // Backup diário do banco local (o modo demonstração desliga, porque os dados dele são fictícios).
   if (DATABASE_URL.startsWith('file:') && process.env.BACKUP !== 'desligado') {
-    const copia = await fazerBackupDoDia({ db, pasta: 'data/backups', dataHoje: hoje() });
-    if (copia) console.log(`Backup do dia salvo em ${copia}`);
+    // Se a pasta do backup não estiver disponível, avisa e sobe o sistema assim mesmo.
+    try {
+      const copia = await fazerBackupDoDia({ db, pasta: pastaDoBackup(), dataHoje: hoje() });
+      if (copia) console.log(`Backup do dia salvo em ${copia}`);
+    } catch (erro) {
+      console.warn(`ATENÇÃO: não foi possível fazer o backup do dia em ${pastaDoBackup()}: ${erro.message}`);
+    }
   }
 
   const app = criarApp({

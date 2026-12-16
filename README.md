@@ -26,7 +26,7 @@ Criado para o comércio da minha família, que não tinha controle das contas e 
   - **Assistente:** "quanto gastei com bebida este mês?". A IA escolhe ferramentas só de leitura, o sistema executa e a resposta é conferida.
 - **IA medida com números:** avaliações próprias com casos de resposta conhecida. Preencher com IA: 16 de 18 frases certas. Assistente: 11 de 13 perguntas certas e a ferramenta certa em todas.
 - **Funciona sem a IA:** com o Ollama desligado, as funções de IA somem da tela e o resto continua igual.
-- **Backup diário automático** do banco, guardando as cópias mais recentes.
+- **Backup diário automático** do banco, guardando as 7 cópias mais recentes. As cópias podem ir para uma pasta do OneDrive (`BACKUP_PASTA`), para ter uma cópia fora do computador; o banco em uso fica fora da pasta sincronizada.
 
 ## Telas
 
@@ -138,6 +138,8 @@ ollama pull qwen3:4b
 ```
 
 Para usar outro modelo ou outro endereço, defina `OLLAMA_MODELO` e `OLLAMA_URL` no `.env`.
+
+**Backup na nuvem (opcional):** para as cópias diárias irem para uma pasta do OneDrive, coloque no `.env` a linha `BACKUP_PASTA=` com o caminho da pasta (ex.: `BACKUP_PASTA=C:/Users/SeuUsuario/OneDrive/Backups do caixa`). Sem ela, as cópias ficam em `data/backups`.
 
 **Avaliações da IA** (precisam do Ollama ligado; não rodam no CI). Passe outro modelo para comparar:
 

@@ -2,12 +2,21 @@
 //
 // Roda quando o sistema liga (npm start). Usa "VACUUM INTO", do próprio SQLite: ele grava uma cópia
 // CONSISTENTE do banco num arquivo novo (diferente de copiar o arquivo com o sistema gravando no meio).
-// As cópias ficam em data/backups/ (fora do Git, como todo o data/).
+// As cópias ficam em data/backups/ (fora do Git, como todo o data/), ou na pasta de BACKUP_PASTA no .env:
+// por exemplo, uma pasta do OneDrive, para ter uma cópia fora do computador. O banco EM USO não deve ficar
+// numa pasta sincronizada (o OneDrive pode travar ou copiar o arquivo no meio de uma gravação); a cópia pode,
+// porque é um arquivo pronto, que o sistema não mexe mais depois de gravar.
 
 const fs = require('fs');
 const path = require('path');
 
 const PREFIXO = 'caixa-';
+const PASTA_PADRAO = 'data/backups';
+
+// Onde guardar as cópias: BACKUP_PASTA do .env, ou data/backups.
+function pastaDoBackup(env = process.env) {
+  return env.BACKUP_PASTA?.trim() || PASTA_PADRAO;
+}
 
 // db: o banco já aberto. pasta: onde guardar. dataHoje: AAAA-MM-DD. manter: quantas cópias guardar.
 // Devolve o caminho da cópia de hoje, ou null se ela já existia.
@@ -26,4 +35,4 @@ async function fazerBackupDoDia({ db, pasta, dataHoje, manter = 7 }) {
   return destino;
 }
 
-module.exports = { fazerBackupDoDia };
+module.exports = { fazerBackupDoDia, pastaDoBackup };

@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const { createClient } = require('@libsql/client');
 const { criarBanco } = require('../../src/db');
-const { fazerBackupDoDia } = require('../../src/utils/backup');
+const { fazerBackupDoDia, pastaDoBackup } = require('../../src/utils/backup');
 
 let pasta;
 let db;
@@ -48,4 +48,19 @@ it('guarda só as cópias mais recentes', async () => {
   }
 
   expect(copias()).toEqual(['caixa-2026-12-03.db', 'caixa-2026-12-04.db']);
+});
+
+it('grava numa pasta com espaços no nome (como as do OneDrive), criando a pasta se não existir', async () => {
+  const destino = path.join(pasta, 'Nuvem Exemplo', 'Backups do caixa');
+
+  const copia = await fazerBackupDoDia({ db, pasta: destino, dataHoje: '2026-12-12' });
+
+  expect(copia).toBe(path.join(destino, 'caixa-2026-12-12.db'));
+  expect(fs.existsSync(copia)).toBe(true);
+});
+
+it('usa a pasta do BACKUP_PASTA, ou data/backups quando não configurada', () => {
+  expect(pastaDoBackup({ BACKUP_PASTA: 'C:/Nuvem/Backups do caixa' })).toBe('C:/Nuvem/Backups do caixa');
+  expect(pastaDoBackup({ BACKUP_PASTA: '  ' })).toBe('data/backups');
+  expect(pastaDoBackup({})).toBe('data/backups');
 });
