@@ -266,7 +266,7 @@
     acoes.replaceChildren(botao);
   }
 
-  // Conta fixa do mês: pagar (com o valor, que pode mudar), informar o valor que chegou, ou pular o mês.
+  // Conta fixa do mês: pagar (com o valor, que pode mudar) ou informar o valor que chegou.
   function mostrarAcoesFixa(acoes, conta) {
     const rotulo = conta.forma === 'debito_automatico' ? 'Confirmar débito' : 'Paguei';
     const paguei = criarBotao('botao-paguei', rotulo);
@@ -278,17 +278,6 @@
       informar.addEventListener('click', () => pedirValorFixa(acoes, conta, 'valor'));
       botoes.push(informar);
     }
-    const pular = criarBotao('botao-link', 'Não teve este mês');
-    pular.addEventListener('click', async () => {
-      try {
-        await Api.chamar('POST', `/contas-fixas/mes/${conta.id}/pular`, {});
-        mostrarAviso(`${conta.descricao}: pulada neste mês`);
-        await carregarContas();
-      } catch (erro) {
-        mostrarAviso(problemasDoErro(erro).join(' '));
-      }
-    });
-    botoes.push(pular);
     acoes.replaceChildren(...botoes);
   }
 

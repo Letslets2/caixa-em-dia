@@ -13,7 +13,7 @@ Criado para o comércio da minha família, que não tinha controle das contas e 
 ## Destaques
 
 - **Contas a pagar em primeiro lugar:** boletos, faturas e contas fixas pendentes, com o que está vencido ou vence em até 7 dias em destaque.
-- **Contas fixas do mês:** faturas, plano de saúde, condomínio, internet, luz em débito automático... Cadastradas uma vez, o sistema cria a conta de cada mês sozinho (7 dias antes do vencimento). Dá para informar o valor quando chega, pagar ou pular o mês.
+- **Contas fixas do mês:** faturas, plano de saúde, condomínio, internet, luz em débito automático... Cadastradas uma vez, o sistema cria a conta de cada mês sozinho (7 dias antes do vencimento). Dá para informar o valor quando chega e marcar como paga.
 - **Lucro operacional de verdade, pelo regime de competência:** receitas menos despesas operacionais, inclusive as taxas das maquininhas. Os gastos da casa (retiradas pessoais) ficam separados e só entram no saldo do mês.
 - **Importação das vendas das maquininhas (Stone e Getnet):** os relatórios em CSV viram receitas por dia, máquina e forma (débito, crédito, Pix), com a taxa de cada venda. Primeiro uma prévia, depois a confirmação; importar de novo o mesmo período substitui, não duplica.
 - **Importação da nota fiscal do mercado (NFC-e):** a página da nota, salva pelo QR code do cupom, vira uma despesa dividida por categoria. Cada produto é classificado pela memória do sistema, pelo código fiscal (NCM) ou, só no que sobrar, pela IA. O que a pessoa corrige, o sistema lembra na próxima nota.
