@@ -26,6 +26,9 @@ const { criarRotasFaturas } = require('./rotas/faturas');
 const { criarContasAPagarRepositorio } = require('./repositorios/contasAPagarRepositorio');
 const { criarContasAPagarServico } = require('./servicos/contasAPagarServico');
 const { criarRotasContasAPagar } = require('./rotas/contasAPagar');
+const { criarContasFixasRepositorio } = require('./repositorios/contasFixasRepositorio');
+const { criarContasFixasServico } = require('./servicos/contasFixasServico');
+const { criarRotasContasFixas } = require('./rotas/contasFixas');
 const { criarAutenticacaoServico } = require('./servicos/autenticacaoServico');
 const { criarRotasLogin } = require('./rotas/login');
 const { criarExigirLogin } = require('./middlewares/exigirLogin');
@@ -99,8 +102,13 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
   const resumoServico = criarResumoServico({ despesasRepositorio, fechamentosRepositorio, vendasRepositorio });
 
   app.use('/resumo', criarRotasResumo(resumoServico));
-  app.use('/faturas', criarRotasFaturas(criarFaturasServico(faturasRepositorio)));
-  const contasAPagarServico = criarContasAPagarServico(criarContasAPagarRepositorio(db));
+  const faturasServico = criarFaturasServico(faturasRepositorio);
+  app.use('/faturas', criarRotasFaturas(faturasServico));
+  const contasFixasServico = criarContasFixasServico({
+    repositorio: criarContasFixasRepositorio(db), despesasServico, faturasServico,
+  });
+  app.use('/contas-fixas', criarRotasContasFixas(contasFixasServico));
+  const contasAPagarServico = criarContasAPagarServico(criarContasAPagarRepositorio(db), contasFixasServico.gerar);
   app.use('/contas-a-pagar', criarRotasContasAPagar(contasAPagarServico));
   app.use('/ia', criarRotasIA(criarIAServico({
     provedor: ia,

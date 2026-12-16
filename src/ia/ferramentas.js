@@ -92,7 +92,9 @@ function criarFerramentas({ resumoServico, contasAPagarServico, despesasReposito
       // Cada conta vem como uma frase pronta, com valor e vencimento: nos testes com o modelo real,
       // com campos separados a IA listava as contas sem dizer o valor; frase pronta ela copia inteira.
       contas: contas.slice(0, LIMITE_ITENS).map((conta) => (
-        `${conta.descricao}: ${reais(conta.valor_centavos)}, vencimento ${dataParaBr(conta.vencimento)} (${situacoes[conta.situacao]})`
+        `${conta.descricao}: ${conta.valor_centavos == null ? 'valor ainda não informado' : reais(conta.valor_centavos)}, `
+        + `${conta.sem_data ? `até ${dataParaBr(conta.vencimento)} (sem dia certo)` : `vencimento ${dataParaBr(conta.vencimento)}`}`
+        + ` (${situacoes[conta.situacao]})`
       )),
     };
     return { dados, permitidos };

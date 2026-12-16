@@ -56,6 +56,44 @@
       <!-- Os grupos (Vencidas, Vencem em breve, Em dia) são montados pelo tela.js -->
       <div id="contas-lista"></div>
       <p class="cartao vazio" id="contas-vazio" hidden>Nenhuma conta pendente.</p>
+
+      <!-- Contas fixas: cadastradas uma vez, o sistema cria a conta de cada mês sozinho. -->
+      <div class="cartao" id="bloco-fixas">
+        <div class="cabecalho-bloco">
+          <h3 class="subtitulo-caixa">Contas fixas do mês</h3>
+          <button type="button" class="botao-link" id="fixa-nova">+ Nova conta fixa</button>
+        </div>
+        <p class="dica">Faturas, plano de saúde, condomínio, internet... Cadastre uma vez: todo mês a conta aparece
+          aqui em cima, 7 dias antes do vencimento.</p>
+        <ul class="lista-fixas" id="fixas-lista"></ul>
+
+        <form id="form-fixa" novalidate hidden>
+          <label for="fixa-nome">Nome</label>
+          <input id="fixa-nome" maxlength="200" placeholder="Ex.: Plano de saúde, Cartão Itaú dia 5">
+
+          <fieldset class="chips" id="fixa-formas">
+            <legend>Como é paga</legend>
+          </fieldset>
+
+          <label for="fixa-dia">Dia do vencimento</label>
+          <input id="fixa-dia" type="number" min="1" max="31" inputmode="numeric" placeholder="Vazio = sem dia certo">
+
+          <div id="fixa-grupo-categoria">
+            <label for="fixa-categoria">Categoria</label>
+            <div id="fixa-categoria-lugar"></div>
+          </div>
+
+          <label for="fixa-valor">Valor (se for sempre o mesmo)</label>
+          <div class="campo-dinheiro">
+            <span aria-hidden="true">R$</span>
+            <input id="fixa-valor" inputmode="decimal" placeholder="Vazio = muda todo mês" autocomplete="off">
+          </div>
+
+          <ul class="erro" id="erro-fixa" hidden></ul>
+          <button type="submit" class="botao-principal">Salvar conta fixa</button>
+          <button type="button" class="botao-link" id="fixa-cancelar">Cancelar</button>
+        </form>
+      </div>
     </section>
 
     <!-- ABA LANÇAR -->

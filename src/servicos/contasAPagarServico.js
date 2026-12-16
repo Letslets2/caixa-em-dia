@@ -16,25 +16,32 @@ function classificar(diasParaVencer) {
 // Monta a resposta a partir das contas pendentes e da data de hoje.
 // É uma função "pura": recebe a data de hoje em vez de olhar o relógio,
 // então os testes conseguem simular qualquer dia.
+// Débito automático não "vence" para quem usa: o banco debita sozinho. Depois da data, a conta
+// fica "em dia" até ser confirmada (pelo extrato ou à mão), em vez de aparecer como vencida.
 function montarContasAPagar(contas, dataHoje) {
   const comSituacao = contas.map((conta) => {
     const dias = diasEntre(dataHoje, conta.vencimento);
-    return { ...conta, dias_para_vencer: dias, situacao: classificar(dias) };
+    const situacao = conta.forma === 'debito_automatico' && dias < 0 ? 'em_dia' : classificar(dias);
+    return { ...conta, sem_data: Boolean(conta.sem_data), dias_para_vencer: dias, situacao };
   });
 
   const contar = (situacao) => comSituacao.filter((c) => c.situacao === situacao).length;
 
   return {
-    total_centavos: comSituacao.reduce((soma, c) => soma + c.valor_centavos, 0),
+    total_centavos: comSituacao.reduce((soma, c) => soma + (c.valor_centavos ?? 0), 0),
+    sem_valor: comSituacao.filter((c) => c.valor_centavos == null).length, // contas com valor a informar
     vencidas: contar('vencida'),
     vencem_em_breve: contar('vence_em_breve'),
     contas: comSituacao,
   };
 }
 
-function criarContasAPagarServico(repositorio) {
+// gerarContasFixas: cria as contas fixas do mês que faltam antes de listar (opcional).
+function criarContasAPagarServico(repositorio, gerarContasFixas = async () => {}) {
   async function listar() {
-    return montarContasAPagar(await repositorio.listarPendentes(), hoje());
+    const dataHoje = hoje();
+    await gerarContasFixas(dataHoje);
+    return montarContasAPagar(await repositorio.listarPendentes(), dataHoje);
   }
 
   return { listar };

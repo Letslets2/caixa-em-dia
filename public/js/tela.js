@@ -209,6 +209,7 @@
         .filter(Boolean);
       $('contas-lista').replaceChildren(...grupos);
       $('contas-vazio').hidden = corpo.contas.length > 0;
+      carregarFixas();
     } catch (erro) {
       $('erro-contas').textContent = erro.message;
       $('erro-contas').hidden = false;
@@ -224,23 +225,35 @@
     return secao;
   }
 
+  const FORMAS_FIXA = [
+    { valor: 'fatura', rotulo: 'Fatura de cartão' },
+    { valor: 'boleto', rotulo: 'Boleto ou Pix' },
+    { valor: 'debito_automatico', rotulo: 'Débito automático' },
+  ];
+  const NOME_FORMA = { boleto: 'Boleto', fatura: 'Fatura', conta_fixa: 'Conta fixa' };
+  const NOME_FORMA_FIXA = { fatura: 'Fatura (conta fixa)', boleto: 'Conta fixa', debito_automatico: 'Débito automático' };
+
   function montarConta(conta) {
     const item = criar('li', `conta conta-${conta.situacao}`);
+    const ehFixa = conta.tipo === 'conta_fixa';
 
+    const tipo = ehFixa ? NOME_FORMA_FIXA[conta.forma] : NOME_FORMA[conta.tipo];
+    const quando = conta.sem_data ? `sem dia certo (até ${dataParaBr(conta.vencimento)})` : dataParaBr(conta.vencimento);
     const info = criar('div', 'conta-info');
-    info.append(
-      criar('p', 'conta-descricao', conta.descricao),
-      criar('p', 'conta-detalhe', `${conta.tipo === 'boleto' ? 'Boleto' : 'Fatura'} · ${dataParaBr(conta.vencimento)}`),
-    );
+    info.append(criar('p', 'conta-descricao', conta.descricao), criar('p', 'conta-detalhe', `${tipo} · ${quando}`));
 
+    // Débito automático depois da data: o banco já deve ter debitado; falta só confirmar.
+    const debitoPassou = conta.forma === 'debito_automatico' && conta.dias_para_vencer < 0;
     const lado = criar('div', 'conta-lado');
     lado.append(
-      criar('strong', 'conta-valor', centavosParaReais(conta.valor_centavos)),
-      criar('span', 'conta-prazo', textoPrazo(conta.dias_para_vencer)),
+      criar('strong', 'conta-valor', conta.valor_centavos == null ? 'Valor a informar' : centavosParaReais(conta.valor_centavos)),
+      criar('span', 'conta-prazo', debitoPassou ? 'confira o débito'
+        : (conta.sem_data && conta.dias_para_vencer >= 0 ? 'até o fim do mês' : textoPrazo(conta.dias_para_vencer))),
     );
 
     const acoes = criar('div', 'conta-acoes');
-    mostrarBotaoPaguei(acoes, conta);
+    if (ehFixa) mostrarAcoesFixa(acoes, conta);
+    else mostrarBotaoPaguei(acoes, conta);
 
     item.append(info, lado, acoes);
     return item;
@@ -252,6 +265,168 @@
     botao.addEventListener('click', () => pedirConfirmacao(acoes, conta));
     acoes.replaceChildren(botao);
   }
+
+  // Conta fixa do mês: pagar (com o valor, que pode mudar), informar o valor que chegou, ou pular o mês.
+  function mostrarAcoesFixa(acoes, conta) {
+    const rotulo = conta.forma === 'debito_automatico' ? 'Confirmar débito' : 'Paguei';
+    const paguei = criarBotao('botao-paguei', rotulo);
+    paguei.setAttribute('aria-label', `${rotulo}: ${conta.descricao}`);
+    paguei.addEventListener('click', () => pedirValorFixa(acoes, conta, 'pagar'));
+    const botoes = [paguei];
+    if (conta.valor_centavos == null) {
+      const informar = criarBotao('botao-cancelar', 'Informar valor');
+      informar.addEventListener('click', () => pedirValorFixa(acoes, conta, 'valor'));
+      botoes.push(informar);
+    }
+    const pular = criarBotao('botao-link', 'Não teve este mês');
+    pular.addEventListener('click', async () => {
+      try {
+        await Api.chamar('POST', `/contas-fixas/mes/${conta.id}/pular`, {});
+        mostrarAviso(`${conta.descricao}: pulada neste mês`);
+        await carregarContas();
+      } catch (erro) {
+        mostrarAviso(problemasDoErro(erro).join(' '));
+      }
+    });
+    botoes.push(pular);
+    acoes.replaceChildren(...botoes);
+  }
+
+  function pedirValorFixa(acoes, conta, acao) {
+    const caixa = criar('div', 'campo-dinheiro campo-dinheiro-pequeno');
+    const campo = criar('input');
+    campo.inputMode = 'decimal';
+    campo.autocomplete = 'off';
+    campo.placeholder = '0,00';
+    campo.setAttribute('aria-label', `Valor de ${conta.descricao}`);
+    if (conta.valor_centavos != null) campo.value = centavosParaCampo(conta.valor_centavos);
+    const rs = criar('span', null, 'R$');
+    rs.setAttribute('aria-hidden', 'true');
+    caixa.append(rs, campo);
+
+    const confirmar = criarBotao('botao-sim', acao === 'pagar' ? 'Confirmar' : 'Salvar');
+    const cancelar = criarBotao('botao-cancelar', 'Cancelar');
+    cancelar.addEventListener('click', () => mostrarAcoesFixa(acoes, conta));
+    confirmar.addEventListener('click', async () => {
+      const valor = reaisParaCentavos(campo.value);
+      if (!valor) {
+        mostrarAviso('Digite o valor (ex.: 150,00)');
+        campo.focus();
+        return;
+      }
+      confirmar.disabled = true;
+      try {
+        if (acao === 'pagar') {
+          await Api.chamar('POST', `/contas-fixas/mes/${conta.id}/pagar`, { valor_centavos: valor });
+          mostrarAviso(`Pago ✓ ${conta.descricao} ${centavosParaReais(valor)}`);
+        } else {
+          await Api.chamar('PATCH', `/contas-fixas/mes/${conta.id}/valor`, { valor_centavos: valor });
+          mostrarAviso(`Valor salvo ✓ ${conta.descricao} ${centavosParaReais(valor)}`);
+        }
+        await carregarContas();
+      } catch (erro) {
+        confirmar.disabled = false;
+        mostrarAviso(problemasDoErro(erro).join(' '));
+      }
+    });
+    campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmar.click(); });
+
+    acoes.replaceChildren(caixa, confirmar, cancelar);
+    campo.focus();
+  }
+
+  // ---------- Cadastro das contas fixas ----------
+
+  criarChips($('fixa-formas'), 'fixa_forma', FORMAS_FIXA);
+  const seletorFixa = criarSeletorCategoria();
+  seletorFixa.id = 'fixa-categoria';
+  $('fixa-categoria-lugar').append(seletorFixa);
+
+  // Fatura não tem categoria: as compras do cartão é que têm.
+  $('fixa-formas').addEventListener('change', () => {
+    $('fixa-grupo-categoria').hidden = escolhido($('form-fixa'), 'fixa_forma') === 'fatura';
+  });
+
+  function abrirFormFixa(aberto) {
+    $('form-fixa').reset();
+    $('fixa-grupo-categoria').hidden = false;
+    mostrarErros($('erro-fixa'), []);
+    $('form-fixa').hidden = !aberto;
+    $('fixa-nova').hidden = aberto;
+    if (aberto) $('fixa-nome').focus();
+  }
+  $('fixa-nova').addEventListener('click', () => abrirFormFixa(true));
+  $('fixa-cancelar').addEventListener('click', () => abrirFormFixa(false));
+
+  async function carregarFixas() {
+    try {
+      const { corpo } = await Api.chamar('GET', '/contas-fixas');
+      const itens = corpo.map((fixa) => {
+        const li = criar('li', 'item-fixa');
+        const texto = criar('div', 'produto-texto');
+        const dia = fixa.dia_vencimento ? `todo dia ${fixa.dia_vencimento}` : 'sem dia certo';
+        const valor = fixa.valor_centavos ? centavosParaReais(fixa.valor_centavos) : 'valor muda';
+        texto.append(
+          criar('span', 'produto-descricao', fixa.nome),
+          criar('span', 'dica', `${FORMAS_FIXA.find((f) => f.valor === fixa.forma).rotulo} · ${dia} · ${valor}`
+            + `${fixa.categoria ? ` · ${fixa.categoria}${fixa.tipo === 'pessoal' ? ' (pessoal)' : ''}` : ''}`),
+        );
+        const remover = criarBotao('botao-cancelar', 'Remover');
+        remover.setAttribute('aria-label', `Remover a conta fixa ${fixa.nome}`);
+        remover.addEventListener('click', async () => {
+          if (remover.dataset.confirmar !== 'sim') {
+            remover.dataset.confirmar = 'sim';
+            remover.textContent = 'Remover mesmo?';
+            return;
+          }
+          try {
+            await Api.chamar('DELETE', `/contas-fixas/${fixa.id}`);
+            mostrarAviso(`Conta fixa removida: ${fixa.nome}`);
+            await carregarContas();
+          } catch (erro) {
+            mostrarAviso(problemasDoErro(erro).join(' '));
+          }
+        });
+        li.append(texto, remover);
+        return li;
+      });
+      $('fixas-lista').replaceChildren(...itens);
+    } catch {
+      $('fixas-lista').replaceChildren();
+    }
+  }
+
+  $('form-fixa').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    const forma = escolhido($('form-fixa'), 'fixa_forma');
+    const diaTexto = $('fixa-dia').value.trim();
+    const valorTexto = $('fixa-valor').value.trim();
+    const [tipo, categoria] = seletorFixa.value ? seletorFixa.value.split('|') : [undefined, undefined];
+    const problemas = [];
+    if (!$('fixa-nome').value.trim()) problemas.push('Digite o nome da conta');
+    if (!forma) problemas.push('Escolha como a conta é paga');
+    if (forma && forma !== 'fatura' && !categoria) problemas.push('Escolha a categoria');
+    const dia = diaTexto ? Number(diaTexto) : null;
+    if (diaTexto && !(Number.isInteger(dia) && dia >= 1 && dia <= 31)) problemas.push('O dia deve ser de 1 a 31');
+    const valor = valorTexto ? reaisParaCentavos(valorTexto) : null;
+    if (valorTexto && !valor) problemas.push('Valor inválido (ex.: 1.500,00)');
+    mostrarErros($('erro-fixa'), problemas);
+    if (problemas.length) return;
+
+    await enquantoSalva(evento.target, async () => {
+      try {
+        await Api.chamar('POST', '/contas-fixas', {
+          nome: $('fixa-nome').value, forma, dia_vencimento: dia, valor_centavos: valor,
+          tipo: forma === 'fatura' ? undefined : tipo, categoria: forma === 'fatura' ? undefined : categoria,
+        });
+        mostrarAviso(`Conta fixa salva ✓ ${$('fixa-nome').value.trim()}`);
+        abrirFormFixa(false);
+        await carregarContas();
+      } catch (erro) {
+        mostrarErros($('erro-fixa'), problemasDoErro(erro));
+      }
+    });
+  });
 
   // Confirmação no próprio cartão (em vez do confirm() do navegador): não existe "despagar",
   // então um toque sem querer não pode marcar a conta como paga.

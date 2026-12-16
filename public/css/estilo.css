@@ -861,3 +861,18 @@ textarea:focus { outline: none; border-color: var(--madeira); box-shadow: 0 0 0 
   /* Assistente: leitura confortável */
   #aba-perguntar { max-width: 780px; }
 }
+
+/* Contas fixas */
+.cabecalho-bloco { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.cabecalho-bloco .subtitulo-caixa { margin-top: 0; }
+#bloco-fixas { margin-top: 18px; }
+.lista-fixas { list-style: none; margin: 10px 0 0; padding: 0; }
+.item-fixa {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0.55rem 0; border-bottom: 1px solid var(--linha);
+}
+.item-fixa .botao-cancelar { min-height: 36px; padding: 0 12px; }
+#form-fixa { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--linha); }
+.campo-dinheiro-pequeno { flex: 1 1 140px; }
+.campo-dinheiro-pequeno input { min-height: 42px; font-size: 1.05rem; padding-left: 40px; }
+.conta-acoes .botao-link { margin-top: 0; }

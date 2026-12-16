@@ -17,6 +17,7 @@ const { criarFaturasServico } = require('../src/servicos/faturasServico');
 const { criarFechamentosRepositorio } = require('../src/repositorios/fechamentosRepositorio');
 const { criarFechamentosServico } = require('../src/servicos/fechamentosServico');
 const { criarVendasRepositorio } = require('../src/repositorios/vendasRepositorio');
+const { criarContasFixasRepositorio } = require('../src/repositorios/contasFixasRepositorio');
 const { hoje, somarDias } = require('../src/utils/datas');
 
 const SENHA_DEMO = 'demonstracao';
@@ -130,6 +131,18 @@ async function preencherComDadosFicticios(db) {
   // Faturas dos cartões de crédito (por enquanto, lembretes de pagamento).
   await faturas.cadastrar({ cartao: 'Cartão Exemplo', valor_centavos: 312000, vencimento: somarDias(hoje(), 5) });
   await faturas.cadastrar({ cartao: 'Cartão Atacado', valor_centavos: 15800, vencimento: somarDias(hoje(), 20) });
+
+  // Contas fixas fictícias, já valendo neste mês (direto no repositório, para escolher o mês inicial).
+  // Os dias são relativos a hoje para a demonstração sempre ter algo vencendo logo.
+  const fixas = criarContasFixasRepositorio(db);
+  const diaDaqui = (dias) => Number(somarDias(hoje(), dias).slice(8, 10));
+  const inicio_mes = hoje().slice(0, 7);
+  const fixa = (dados) => fixas.inserir({ tipo: null, categoria: null, valor_centavos: null, inicio_mes, ...dados });
+  await fixa({ nome: 'Cartão Mercado Exemplo', forma: 'fatura', dia_vencimento: diaDaqui(4) });
+  await fixa({ nome: 'Plano de saúde', forma: 'boleto', dia_vencimento: diaDaqui(6), tipo: 'pessoal',
+    categoria: 'Farmácia e saúde', valor_centavos: 89000 });
+  await fixa({ nome: 'Luz', forma: 'debito_automatico', dia_vencimento: diaDaqui(-1), tipo: 'pessoal', categoria: 'Contas da casa' });
+  await fixa({ nome: 'Celular', forma: 'boleto', dia_vencimento: null, tipo: 'pessoal', categoria: 'Contas da casa' });
 }
 
 async function iniciarDemo() {

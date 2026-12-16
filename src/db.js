@@ -29,6 +29,9 @@ const FORMAS_MAQUININHA = ['debito', 'credito', 'pix', 'voucher'];
 // calcula a partir das vendas importadas. Por isso esta categoria não está em CATEGORIAS.
 const CATEGORIA_TAXAS = 'Taxas das maquininhas';
 
+// Contas fixas (todo mês): fatura de cartão, conta que a pessoa paga (boleto/Pix) ou débito automático.
+const FORMAS_CONTA_FIXA = ['fatura', 'boleto', 'debito_automatico'];
+
 // Monta a lista para o CHECK do SQL: 'Alimentos', 'Bebidas', ...
 // (Os valores são fixos, escritos aqui no código: nunca vêm do usuário.)
 const listaSql = (valores) => valores.map((v) => `'${v}'`).join(', ');
@@ -109,7 +112,7 @@ async function criarBanco(url) {
   await db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_despesas_chave_nota ON despesas (chave_nota)');
 
   // Memória de categorias: como cada produto foi classificado da última vez.
-  // chave: "ean:7894321722016" (código de barras) ou "desc:CEBOLA NAC KG" (sem código).
+  // chave: "ean:7890000000017" (código de barras) ou "desc:CEBOLA NAC KG" (sem código).
   await db.execute(`
     CREATE TABLE IF NOT EXISTS memoria_categorias (
       chave          TEXT PRIMARY KEY,
@@ -159,6 +162,46 @@ async function criarBanco(url) {
     )
   `);
 
+  // Contas fixas: o "molde" de cada conta que se repete todo mês (plano de saúde, faturas...).
+  // dia_vencimento NULL = conta sem dia certo (ex.: celular). valor_centavos NULL = valor muda todo mês.
+  // inicio_mes: primeiro mês em que o sistema cria a conta (AAAA-MM). Fatura não tem categoria:
+  // ela é só o lembrete de pagamento; as compras do cartão é que são despesas.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS contas_fixas (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      nome            TEXT    NOT NULL,
+      forma           TEXT    NOT NULL CHECK (forma IN (${listaSql(FORMAS_CONTA_FIXA)})),
+      dia_vencimento  INTEGER CHECK (dia_vencimento BETWEEN 1 AND 31),
+      tipo            TEXT    CHECK (tipo IN (${listaSql(TIPOS)})),
+      categoria       TEXT,
+      valor_centavos  INTEGER CHECK (valor_centavos > 0),
+      inicio_mes      TEXT    NOT NULL,
+      ativa           INTEGER NOT NULL DEFAULT 1 CHECK (ativa IN (0, 1)),
+      criado_em       TEXT    NOT NULL DEFAULT (datetime('now')),
+      CHECK (
+        (forma = 'fatura' AND tipo IS NULL AND categoria IS NULL)
+        OR (tipo = 'trabalho' AND categoria IN (${listaSql(CATEGORIAS.trabalho)}))
+        OR (tipo = 'pessoal' AND categoria IN (${listaSql(CATEGORIAS.pessoal)}))
+      )
+    )
+  `);
+
+  // A conta fixa de cada mês. UNIQUE (conta, mês): gerar de novo não duplica.
+  // situacao: pendente (aparece em Contas a pagar), paga (virou despesa ou fatura paga) ou pulada.
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS contas_fixas_mes (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      conta_fixa_id   INTEGER NOT NULL REFERENCES contas_fixas(id) ON DELETE CASCADE,
+      mes             TEXT    NOT NULL,
+      vencimento      TEXT,
+      valor_centavos  INTEGER CHECK (valor_centavos > 0),
+      situacao        TEXT    NOT NULL DEFAULT 'pendente' CHECK (situacao IN ('pendente', 'paga', 'pulada')),
+      despesa_id      INTEGER REFERENCES despesas(id) ON DELETE SET NULL,
+      fatura_id       INTEGER REFERENCES faturas(id) ON DELETE SET NULL,
+      UNIQUE (conta_fixa_id, mes)
+    )
+  `);
+
   // Registros da IA (observabilidade): cada pergunta ao agente, as ferramentas que ele usou,
   // o tempo e se a resposta foi aprovada. Ficam só no banco local (nunca no repositório).
   await db.execute(`
@@ -180,5 +223,6 @@ async function criarBanco(url) {
 }
 
 module.exports = {
+  FORMAS_CONTA_FIXA,
   criarBanco, TIPOS, CATEGORIAS, TODAS_AS_CATEGORIAS, FORMAS_PAGAMENTO, MAQUINAS, FORMAS_MAQUININHA, CATEGORIA_TAXAS,
 };

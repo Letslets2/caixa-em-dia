@@ -29,11 +29,11 @@ describe('GET /contas-a-pagar', () => {
     expect(resposta.body).toMatchObject({ total_centavos: 400000, vencidas: 1, vencem_em_breve: 1 });
     expect(resposta.body.contas).toEqual([
       { tipo: 'boleto', id: 1, descricao: 'Carne (Distribuidora Exemplo)', valor_centavos: 120000,
-        vencimento: daquiA(-2), dias_para_vencer: -2, situacao: 'vencida' },
+        vencimento: daquiA(-2), dias_para_vencer: -2, situacao: 'vencida', forma: null, sem_data: false },
       { tipo: 'fatura', id: 2, descricao: 'Fatura Assaí', valor_centavos: 250000,
-        vencimento: daquiA(3), dias_para_vencer: 3, situacao: 'vence_em_breve' },
+        vencimento: daquiA(3), dias_para_vencer: 3, situacao: 'vence_em_breve', forma: null, sem_data: false },
       { tipo: 'fatura', id: 1, descricao: 'Fatura Cartão 1', valor_centavos: 30000,
-        vencimento: daquiA(20), dias_para_vencer: 20, situacao: 'em_dia' },
+        vencimento: daquiA(20), dias_para_vencer: 20, situacao: 'em_dia', forma: null, sem_data: false },
     ]);
   });
 
@@ -48,6 +48,6 @@ describe('GET /contas-a-pagar', () => {
 
     const resposta = await api.get('/contas-a-pagar');
 
-    expect(resposta.body).toEqual({ total_centavos: 0, vencidas: 0, vencem_em_breve: 0, contas: [] });
+    expect(resposta.body).toEqual({ total_centavos: 0, vencidas: 0, vencem_em_breve: 0, sem_valor: 0, contas: [] });
   });
 });
