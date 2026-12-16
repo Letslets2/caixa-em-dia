@@ -54,6 +54,14 @@ function criarContasFixasRepositorio(db) {
     return resultado.rows[0] ?? null;
   }
 
+  // A conta de um mês de uma conta fixa (ou null).
+  async function buscarDoMesDaConta(contaFixaId, mes) {
+    const resultado = await db.execute({
+      sql: 'SELECT * FROM contas_fixas_mes WHERE conta_fixa_id = ? AND mes = ?', args: [contaFixaId, mes],
+    });
+    return resultado.rows[0] ? { ...resultado.rows[0] } : null;
+  }
+
   async function definirValor(id, valorCentavos) {
     await db.execute({
       sql: "UPDATE contas_fixas_mes SET valor_centavos = ? WHERE id = ? AND situacao = 'pendente'",
@@ -81,7 +89,8 @@ function criarContasFixasRepositorio(db) {
   }
 
   return {
-    buscarPorId, inserir, listarAtivas, desativar, criarDoMes, buscarDoMes, definirValor, trocarSituacao, registrarPagamento,
+    buscarPorId, inserir, listarAtivas, desativar, criarDoMes, buscarDoMes, buscarDoMesDaConta, definirValor, trocarSituacao,
+    registrarPagamento,
   };
 }
 

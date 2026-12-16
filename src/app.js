@@ -32,6 +32,10 @@ const { criarRotasContasFixas } = require('./rotas/contasFixas');
 const { criarExtratoRepositorio } = require('./repositorios/extratoRepositorio');
 const { criarExtratoServico } = require('./servicos/extratoServico');
 const { criarRotasExtrato } = require('./rotas/extrato');
+const { criarFaturaImportacaoRepositorio } = require('./repositorios/faturaImportacaoRepositorio');
+const { criarFaturaImportacaoServico } = require('./servicos/faturaImportacaoServico');
+const { criarRotasImportarFatura } = require('./rotas/importarFatura');
+const { extrairTextosDoPdf } = require('./importacao/pdf');
 const { criarAutenticacaoServico } = require('./servicos/autenticacaoServico');
 const { criarRotasLogin } = require('./rotas/login');
 const { criarExigirLogin } = require('./middlewares/exigirLogin');
@@ -42,7 +46,8 @@ const { ErroDaAplicacao } = require('./erros');
 
 // autenticacao: { senhaHash, segredo }, vindos do .env (no server.js) ou dos testes.
 // ia: o provedor de IA (Ollama no server.js, um falso nos testes). Opcional: sem ele, o resto funciona.
-function criarApp({ db, autenticacao = {}, ia = null }) {
+// lerPdf: quem tira os textos do PDF (os testes trocam por uma versão sem PDF de verdade).
+function criarApp({ db, autenticacao = {}, ia = null, lerPdf = null }) {
   // Se faltar configuração, isto lança um erro e o app nem é criado (falha cedo).
   const autenticacaoServico = criarAutenticacaoServico(autenticacao);
 
@@ -70,7 +75,7 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
   // Limite padrão de 100 KB. As importações de arquivos têm um limite maior, aplicado só
   // nas rotas delas e depois do login (veja rotas/vendas.js e rotas/notas.js).
   const jsonPadrao = express.json();
-  const ROTAS_DE_ARQUIVO = ['/vendas-maquininhas', '/notas', '/extrato'];
+  const ROTAS_DE_ARQUIVO = ['/vendas-maquininhas', '/notas', '/extrato', '/importar-fatura'];
   app.use((req, res, next) => (
     ROTAS_DE_ARQUIVO.some((rota) => req.path.startsWith(rota)) ? next() : jsonPadrao(req, res, next)
   ));
@@ -113,8 +118,18 @@ function criarApp({ db, autenticacao = {}, ia = null }) {
   app.use('/contas-fixas', criarRotasContasFixas(contasFixasServico));
   const contasAPagarServico = criarContasAPagarServico(criarContasAPagarRepositorio(db), contasFixasServico.gerar);
   app.use('/contas-a-pagar', criarRotasContasAPagar(contasAPagarServico));
+  const extratoRepositorio = criarExtratoRepositorio(db);
   app.use('/extrato', criarRotasExtrato(criarExtratoServico({
-    repositorio: criarExtratoRepositorio(db), contasAPagarServico, despesasServico, faturasServico, contasFixasServico,
+    repositorio: extratoRepositorio, contasAPagarServico, despesasServico, faturasServico, contasFixasServico,
+  })));
+  // A memória de categorias do extrato vale também para as compras do cartão (mesmo estabelecimento).
+  app.use('/importar-fatura', criarRotasImportarFatura(criarFaturaImportacaoServico({
+    repositorio: criarFaturaImportacaoRepositorio(db),
+    memoria: {
+      buscar: extratoRepositorio.buscarMemoria,
+      lembrar: (lista) => extratoRepositorio.registrar({ lancamentos: [], lembrar: lista, esquecer: [] }),
+    },
+    despesasServico, faturasServico, contasFixasServico, lerPdf: lerPdf ?? extrairTextosDoPdf,
   })));
   app.use('/ia', criarRotasIA(criarIAServico({
     provedor: ia,

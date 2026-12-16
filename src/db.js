@@ -274,6 +274,20 @@ async function criarBanco(url) {
     )
   `);
 
+  // Compras das faturas de cartão já importadas (mesma ideia da impressão do extrato).
+  // despesa_id: a despesa criada para a compra (NULL se a pessoa escolheu ignorar).
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS fatura_compras (
+      impressao       TEXT    PRIMARY KEY,
+      vencimento      TEXT    NOT NULL,
+      data            TEXT    NOT NULL,
+      descricao       TEXT    NOT NULL,
+      valor_centavos  INTEGER NOT NULL CHECK (valor_centavos > 0),
+      despesa_id      INTEGER REFERENCES despesas(id) ON DELETE SET NULL,
+      importado_em    TEXT    NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+
   // Registros da IA (observabilidade): cada pergunta ao agente, as ferramentas que ele usou,
   // o tempo e se a resposta foi aprovada. Ficam só no banco local (nunca no repositório).
   await db.execute(`

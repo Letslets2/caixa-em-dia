@@ -640,6 +640,8 @@
       botao.setAttribute('aria-pressed', String(ativo));
       $(botao.dataset.form).hidden = !ativo;
     }
+    // Cartões que aparecem junto com um formulário (ex.: a importação da fatura em PDF).
+    for (const painel of document.querySelectorAll('[data-painel]')) painel.hidden = painel.dataset.painel !== idForm;
   }
 
   for (const botao of document.querySelectorAll('.alternador-botao')) {
@@ -1416,6 +1418,149 @@
         await carregarCaixa();
       } catch (erro) {
         mostrarErros($('erro-extrato'), problemasDoErro(erro));
+      }
+    });
+  });
+
+  // ---------- Importar fatura do cartão (PDF) ----------
+
+  let faturaPdf = null; // { arquivo, previa }
+  const OUTRO_CARTAO = 'outro';
+
+  function limparFaturaPdf() {
+    faturaPdf = null;
+    $('form-fatura-pdf').reset();
+    $('fatura-pdf-revisao').hidden = true;
+    $('fatura-pdf-situacao').textContent = '';
+    mostrarErros($('erro-fatura-pdf'), []);
+  }
+
+  function seletorDaCompra(compra) {
+    const select = criarSeletorCategoria();
+    select.options[0].text = 'Escolha a categoria';
+    select.append(new Option('Ignorar (já lançada antes)', 'ignorar'));
+    select.setAttribute('aria-label', `Categoria de ${compra.descricao}`);
+    const s = compra.sugestao;
+    if (s?.acao === 'despesa') select.value = `${s.tipo}|${s.categoria}`;
+    else if (s?.acao === 'ignorar') select.value = 'ignorar';
+    select.dataset.indice = compra.indice;
+    return select;
+  }
+
+  function mostrarCompras(compras) {
+    $('fatura-pdf-compras').replaceChildren(...compras.map((c) => {
+      const li = criar('li', 'item-extrato');
+      const texto = criar('div', 'produto-texto');
+      const parcela = c.parcela ? ` · parcela ${c.parcela.numero}/${c.parcela.total}` : '';
+      const origem = c.sugestao?.origem ? ` · ${ORIGENS_EXTRATO[c.sugestao.origem] ?? 'IA'}` : '';
+      texto.append(
+        criar('span', 'produto-descricao', c.descricao),
+        criar('span', 'dica', `${dataCurta(c.data)} · ${centavosParaReais(c.valor_centavos)}${parcela}${origem}`),
+      );
+      li.append(texto, seletorDaCompra(c));
+      return li;
+    }));
+    const semCategoria = compras.filter((c) => !c.sugestao).length;
+    $('fatura-pdf-ia').hidden = !iaLigada || semCategoria === 0;
+  }
+
+  function mostrarPreviaFatura(p) {
+    const resumo = [
+      `${p.banco} · vence ${dataParaBr(p.vencimento)} · total ${centavosParaReais(p.total_centavos)}`,
+      `${p.compras.length} compra(s) para importar: ${centavosParaReais(p.compras.reduce((s, c) => s + c.valor_centavos, 0))}`,
+    ];
+    if (p.ja_importadas) resumo.push(`Já importadas antes: ${p.ja_importadas} (ficam de fora)`);
+    if (p.creditos) resumo.push(`Pagamentos e estornos: ${p.creditos} (não entram)`);
+    resumo.push(p.soma_confere
+      ? '✓ A soma das compras confere com o total da fatura.'
+      : '⚠ A soma das compras não confere com o total do banco: confira se faltou alguma.');
+    $('fatura-pdf-resumo').replaceChildren(...resumo.map((t) => criar('li', 'item-previa', t)));
+
+    const select = $('fatura-pdf-cartao');
+    select.replaceChildren(new Option('Escolha o cartão', ''),
+      ...p.cartoes.map((c) => new Option(`${c.nome}${c.dia_vencimento ? ` (dia ${c.dia_vencimento})` : ''}`, String(c.id))),
+      new Option('Outro cartão (não está nas contas fixas)', OUTRO_CARTAO));
+    select.value = p.cartao_sugerido ? String(p.cartao_sugerido) : '';
+    $('fatura-pdf-outro').hidden = true;
+    mostrarCompras(p.compras);
+  }
+
+  $('fatura-pdf-cartao').addEventListener('change', () => {
+    $('fatura-pdf-outro').hidden = $('fatura-pdf-cartao').value !== OUTRO_CARTAO;
+  });
+
+  $('fatura-pdf-arquivo').addEventListener('change', async (evento) => {
+    const [arquivo] = evento.target.files;
+    $('fatura-pdf-revisao').hidden = true;
+    mostrarErros($('erro-fatura-pdf'), []);
+    if (!arquivo) return;
+    $('fatura-pdf-situacao').textContent = 'Lendo a fatura…';
+    try {
+      const enviado = { nome: arquivo.name, conteudo_base64: paraBase64(await arquivo.arrayBuffer()) };
+      const { corpo } = await Api.chamar('POST', '/importar-fatura/previa', { arquivo: enviado });
+      faturaPdf = { arquivo: enviado, previa: corpo };
+      mostrarPreviaFatura(corpo);
+      $('fatura-pdf-situacao').textContent = corpo.compras.length ? 'Confira antes de importar:' : 'Todas as compras desta fatura já foram importadas.';
+      $('fatura-pdf-revisao').hidden = corpo.compras.length === 0;
+    } catch (erro) {
+      faturaPdf = null;
+      $('fatura-pdf-situacao').textContent = '';
+      mostrarErros($('erro-fatura-pdf'), problemasDoErro(erro));
+    }
+  });
+
+  // A IA sugere a categoria das compras ainda sem categoria (pela descrição, até 40 de uma vez).
+  $('fatura-pdf-ia').addEventListener('click', async () => {
+    const selects = [...$('fatura-pdf-compras').querySelectorAll('select')].filter((s) => !s.value).slice(0, 40);
+    const porIndice = new Map(faturaPdf.previa.compras.map((c) => [c.indice, c]));
+    $('fatura-pdf-ia').disabled = true;
+    $('fatura-pdf-situacao').textContent = 'A IA está sugerindo as categorias…';
+    try {
+      const { corpo } = await Api.chamar('POST', '/ia/classificar-produtos', {
+        produtos: selects.map((s) => ({ numero: Number(s.dataset.indice) + 1, descricao: porIndice.get(Number(s.dataset.indice)).descricao })),
+      });
+      for (const { numero, tipo, categoria } of corpo.sugestoes) {
+        const select = selects.find((s) => Number(s.dataset.indice) === numero - 1);
+        if (select) select.value = `${tipo}|${categoria}`;
+      }
+      $('fatura-pdf-situacao').textContent = `A IA sugeriu ${corpo.sugestoes.length} de ${selects.length}. Confira antes de importar.`;
+    } catch (erro) {
+      $('fatura-pdf-situacao').textContent = '';
+      mostrarErros($('erro-fatura-pdf'), problemasDoErro(erro));
+    } finally {
+      $('fatura-pdf-ia').disabled = false;
+    }
+  });
+
+  $('fatura-pdf-cancelar').addEventListener('click', limparFaturaPdf);
+
+  $('form-fatura-pdf').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    if (!faturaPdf) return;
+    const problemas = [];
+    const escolhido = $('fatura-pdf-cartao').value;
+    const destino = escolhido === OUTRO_CARTAO ? { cartao: $('fatura-pdf-outro').value.trim() } : { conta_fixa_id: Number(escolhido) };
+    if (!escolhido || (escolhido === OUTRO_CARTAO && !destino.cartao)) problemas.push('Diga de qual cartão é a fatura');
+    const decisoes = [];
+    for (const select of $('fatura-pdf-compras').querySelectorAll('select')) {
+      const indice = Number(select.dataset.indice);
+      if (!select.value) problemas.push(`Escolha a categoria: ${select.getAttribute('aria-label').replace('Categoria de ', '')}`);
+      else if (select.value === 'ignorar') decisoes.push({ indice, acao: 'ignorar' });
+      else {
+        const [tipo, categoria] = select.value.split('|');
+        decisoes.push({ indice, acao: 'despesa', tipo, categoria });
+      }
+    }
+    mostrarErros($('erro-fatura-pdf'), problemas.slice(0, 8));
+    if (problemas.length) return;
+
+    await enquantoSalva(evento.target, async () => {
+      try {
+        const { corpo } = await Api.chamar('POST', '/importar-fatura', { arquivo: faturaPdf.arquivo, ...destino, decisoes });
+        mostrarAviso(`Fatura importada ✓ ${corpo.despesas_criadas} despesa(s) no ${corpo.cartao} · ${corpo.conta}`);
+        limparFaturaPdf();
+      } catch (erro) {
+        mostrarErros($('erro-fatura-pdf'), problemasDoErro(erro));
       }
     });
   });

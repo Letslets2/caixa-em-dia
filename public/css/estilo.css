@@ -895,3 +895,6 @@ textarea:focus { outline: none; border-color: var(--madeira); box-shadow: 0 0 0 
 .marcar-extrato input[type="checkbox"] {
   width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--verde);
 }
+#form-fatura-pdf { margin-bottom: 18px; }
+#fatura-pdf-outro { margin-top: 8px; }
+#fatura-pdf-ia { margin-top: 12px; }

@@ -159,6 +159,28 @@
         <button type="submit" class="botao-principal">Salvar despesa</button>
       </form>
 
+      <!-- Fatura em PDF: cada compra vira despesa no crédito; o total vira a conta a pagar do cartão.
+           Aparece junto com o formulário de fatura (data-painel). -->
+      <form id="form-fatura-pdf" class="cartao" data-painel="form-fatura" novalidate hidden>
+        <h3 class="subtitulo-caixa">Importar fatura em PDF</h3>
+        <p class="dica">Itaú ou Santander. Cada compra vira uma despesa no crédito, com a categoria que você escolher,
+          e o total vira a conta a pagar do cartão. Importar de novo não duplica.</p>
+        <label for="fatura-pdf-arquivo">Arquivo PDF da fatura</label>
+        <input id="fatura-pdf-arquivo" type="file" accept=".pdf,application/pdf">
+        <p class="ia-situacao" id="fatura-pdf-situacao" aria-live="polite"></p>
+        <ul class="erro" id="erro-fatura-pdf" hidden></ul>
+        <div id="fatura-pdf-revisao" hidden>
+          <ul class="lista-previa" id="fatura-pdf-resumo"></ul>
+          <label for="fatura-pdf-cartao">De qual cartão é a fatura</label>
+          <select id="fatura-pdf-cartao"></select>
+          <input id="fatura-pdf-outro" maxlength="60" placeholder="Nome do cartão" aria-label="Nome do cartão" hidden>
+          <button type="button" class="botao-ia" id="fatura-pdf-ia" hidden>Sugerir categorias com a IA</button>
+          <ul class="lista-extrato" id="fatura-pdf-compras"></ul>
+          <button type="submit" class="botao-principal">Importar fatura</button>
+          <button type="button" class="botao-link" id="fatura-pdf-cancelar">Cancelar</button>
+        </div>
+      </form>
+
       <form id="form-fatura" class="cartao" novalidate hidden>
         <p class="nota">A fatura é só um lembrete para pagar: ela não entra no lucro,
           porque cada compra no crédito já foi lançada como despesa.</p>

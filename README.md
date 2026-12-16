@@ -12,10 +12,13 @@ Criado para o comércio da minha família, que não tinha controle das contas e 
 
 ## Destaques
 
-- **Contas a pagar em primeiro lugar:** boletos e faturas pendentes, com o que está vencido ou vence em até 7 dias em destaque.
+- **Contas a pagar em primeiro lugar:** boletos, faturas e contas fixas pendentes, com o que está vencido ou vence em até 7 dias em destaque.
+- **Contas fixas do mês:** faturas, plano de saúde, condomínio, internet, luz em débito automático... Cadastradas uma vez, o sistema cria a conta de cada mês sozinho (7 dias antes do vencimento). Dá para informar o valor quando chega, pagar ou pular o mês.
 - **Lucro operacional de verdade, pelo regime de competência:** receitas menos despesas operacionais, inclusive as taxas das maquininhas. Os gastos da casa (retiradas pessoais) ficam separados e só entram no saldo do mês.
 - **Importação das vendas das maquininhas (Stone e Getnet):** os relatórios em CSV viram receitas por dia, máquina e forma (débito, crédito, Pix), com a taxa de cada venda. Primeiro uma prévia, depois a confirmação; importar de novo o mesmo período substitui, não duplica.
 - **Importação da nota fiscal do mercado (NFC-e):** a página da nota, salva pelo QR code do cupom, vira uma despesa dividida por categoria. Cada produto é classificado pela memória do sistema, pelo código fiscal (NCM) ou, só no que sobrar, pela IA. O que a pessoa corrige, o sistema lembra na próxima nota.
+- **Importação do extrato do banco (Santander, CSV):** os Pix recebidos viram o Pix na conta de cada dia; as saídas pagam a conta a pagar de mesmo valor ou viram despesas com categoria. O sistema lembra o que cada lançamento é (ex.: um Pix que "não é venda") e importar de novo, ou um extrato que repete dias, não duplica.
+- **Importação da fatura do cartão (Itaú e Santander, PDF):** o PDF é lido com a posição de cada texto, para separar as colunas; cada compra vira uma despesa no crédito, com a categoria escolhida (ou lembrada), e o total vira a conta a pagar do cartão. A soma das compras é conferida com o total escrito pelo banco.
 - **IA que roda no próprio computador** (Ollama + Qwen 3 de 4B), com os dados financeiros sem sair da máquina:
   - **Preencher com IA:** "comprei 340 de carne no frigorífico, boleto pra dia 28" vira um formulário preenchido para conferir.
   - **Classificar produtos da nota:** só os que a memória e o NCM não resolveram.
@@ -69,6 +72,7 @@ Ferramentas: `resumo_do_mes`, `contas_a_pagar` e `buscar_despesas`. Cada pergunt
 - **HTML, CSS e JavaScript puro:** tela responsiva (celular e notebook) servida pelo próprio Express, sem framework
 - **bcrypt + JWT:** senha de acesso guardada só como hash e login por token
 - **Ollama + Qwen 3 (4B):** IA local, rodando no processador de um notebook comum
+- **pdfjs-dist:** leitura do texto das faturas em PDF (sem executar nada do arquivo)
 - **Jest + supertest:** testes de unidade e de integração
 - **GitHub Actions:** roda os testes automaticamente a cada envio, no Node 20 e 22 (CI)
 
@@ -163,7 +167,16 @@ O comércio tem uma senha de acesso. `POST /login` com `{ "senha": "..." }` devo
 | GET | `/faturas/:id` | Mostra uma fatura |
 | PATCH | `/faturas/:id/pagar` | Marca uma fatura como paga |
 | DELETE | `/faturas/:id` | Apaga uma fatura |
-| GET | `/contas-a-pagar` | Boletos e faturas pendentes, com vencidas e próximas do vencimento em destaque |
+| GET | `/contas-a-pagar` | Boletos, faturas e contas fixas pendentes, com vencidas e próximas do vencimento em destaque |
+| GET / POST | `/contas-fixas` | Lista ou cadastra as contas que se repetem todo mês |
+| DELETE | `/contas-fixas/:id` | Para de criar a conta fixa (o que já foi pago continua) |
+| PATCH | `/contas-fixas/mes/:id/valor` | Informa o valor da conta do mês |
+| POST | `/contas-fixas/mes/:id/pagar` | Paga a conta do mês (vira despesa paga ou fatura paga) |
+| POST | `/contas-fixas/mes/:id/pular` | Pula a conta neste mês |
+| POST | `/extrato/previa` | Lê o extrato do banco (CSV) e sugere o que cada lançamento é, sem salvar |
+| POST | `/extrato` | Importa o extrato com as decisões da pessoa (não duplica) |
+| POST | `/importar-fatura/previa` | Lê a fatura do cartão (PDF) e sugere a categoria das compras, sem salvar |
+| POST | `/importar-fatura` | Importa as compras da fatura e preenche a conta a pagar do cartão (não duplica) |
 | GET | `/ia/status` | Diz se a IA está ligada e qual modelo usa |
 | POST | `/ia/interpretar` | Transforma uma frase (`{ "texto": "gás 125 no pix" }`) numa proposta de despesa ou fatura, sem salvar |
 | POST | `/ia/classificar-produtos` | Sugere a categoria dos produtos da nota que ficaram sem sugestão, sem salvar |
@@ -171,7 +184,7 @@ O comércio tem uma senha de acesso. `POST /login` com `{ "senha": "..." }` devo
 | POST | `/ia/perguntar` | Assistente: responde uma pergunta consultando o sistema |
 | GET | `/ia/registros?limite=20` | O que o assistente fez em cada pergunta: ferramentas, parâmetros, tempo e situação |
 
-Os arquivos (CSV e HTML) vão em JSON como base64: `{ "arquivos": [{ "nome": "...", "conteudo_base64": "..." }] }`. Só essas rotas aceitam corpos maiores (15 MB e 5 MB), e só depois do login; as outras ficam no limite padrão de 100 KB.
+Os arquivos (CSV, HTML e PDF) vão em JSON como base64: `{ "arquivos": [{ "nome": "...", "conteudo_base64": "..." }] }`. Só essas rotas aceitam corpos maiores (15 MB e 5 MB), e só depois do login; as outras ficam no limite padrão de 100 KB.
 
 Exemplo de despesa:
 
@@ -199,6 +212,9 @@ Exemplo de despesa:
 - **Lucro por regime de competência:** a compra no cartão conta no mês em que foi feita; a fatura é só um lembrete de pagamento, para não contar duas vezes.
 - **Comércio e casa separados:** uma compra no mercado pode ter as duas coisas. Cada despesa tem itens com tipo (trabalho ou pessoal) e categoria; o lucro considera só o comércio.
 - **Importações idempotentes:** importar de novo o mesmo relatório substitui o período dentro de uma transação, e a nota fiscal tem índice único pela chave de acesso de 44 dígitos (o banco recusa a segunda cópia, mesmo que duas telas salvem ao mesmo tempo).
+- **Impressão de cada lançamento:** o extrato e a fatura não têm um código por linha. Cada lançamento ganha um hash dos seus campos, guardado com chave primária; importar de novo ignora o que já existe, e o Pix do dia é recalculado a partir do que está gravado (nunca somado em cima).
+- **PDF lido pela posição:** a fatura tem duas colunas; o texto corrido do PDF mistura as duas. O leitor separa os textos pelo x e junta as linhas pelo y. Os testes usam faturas fictícias montadas no mesmo layout, e um PDF gerado no próprio teste.
+- **Migração de categorias:** o SQLite não altera um CHECK; quando uma categoria nova entra, o banco antigo tem as tabelas recriadas com o CHECK novo, copiando os dados.
 - **Prévia sem estado:** a prévia e a confirmação leem o mesmo arquivo de novo; o servidor não guarda nada entre um passo e outro, e os valores sempre vêm do arquivo, nunca da tela.
 - **Desconto da nota rateado sem perder centavo:** o desconto é distribuído entre os produtos pelo método do maior resto, para a soma das categorias bater exatamente com o total da nota.
 - **Memória de categorias:** a escolha da pessoa fica guardada pelo código de barras (ou pela descrição), e a próxima nota já vem classificada. O sistema melhora com o uso sem treinar nenhum modelo.

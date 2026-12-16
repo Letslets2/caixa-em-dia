@@ -115,6 +115,19 @@ function criarContasFixasServico({ repositorio, despesasServico, faturasServico 
     return repositorio.definirValor(id, valorCentavos);
   }
 
+  // Fatura importada: preenche o valor da conta fixa do cartão no mês do vencimento (cria a
+  // conta do mês, se ainda não existir). Se a conta do mês já foi paga, não muda nada.
+  async function valorDaFatura(contaFixaId, vencimento, valorCentavos) {
+    const fixa = await repositorio.buscarPorId(contaFixaId);
+    if (!fixa) throw new ErroNaoEncontrado('Conta fixa não encontrada');
+    if (fixa.forma !== 'fatura') throw new ErroDeValidacao(['escolha uma conta fixa do tipo fatura de cartão']);
+    const mes = vencimento.slice(0, 7);
+    await repositorio.criarDoMes([{ conta_fixa_id: contaFixaId, mes, vencimento, valor_centavos: null }]);
+    const doMes = await repositorio.buscarDoMesDaConta(contaFixaId, mes);
+    if (doMes.situacao === 'pendente') await repositorio.definirValor(doMes.id, valorCentavos);
+    return { nome: fixa.nome, situacao: doMes.situacao };
+  }
+
   async function pular(id) {
     await buscarPendente(id);
     if (!(await repositorio.trocarSituacao(id, 'pendente', 'pulada'))) {
@@ -165,7 +178,7 @@ function criarContasFixasServico({ repositorio, despesasServico, faturasServico 
     }
   }
 
-  return { cadastrar, listar, remover, gerar, informarValor, pular, pagar };
+  return { cadastrar, listar, remover, gerar, informarValor, pular, pagar, valorDaFatura };
 }
 
 module.exports = { criarContasFixasServico, validarContaFixa, contasParaCriar, vencimentoNoMes, primeiroMes };
