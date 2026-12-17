@@ -6,7 +6,7 @@ Controle financeiro para pequenos comércios: contas a pagar, fechamento de caix
 
 Criado para o comércio da minha família, que não tinha controle das contas e não sabia dizer se estava lucrando. O maior prejuízo vinha de contas esquecidas e de gastos que ninguém anotava. Por isso o sistema tenta dar o mínimo de trabalho: o que já existe em arquivo (relatórios das maquininhas, nota fiscal) é importado, e não digitado.
 
-**Situação:** funcional e testado (320 testes automáticos, rodando no GitHub a cada envio). Próximos passos: importar o extrato do banco e as faturas dos cartões.
+**Situação:** funcional e testado (377 testes automáticos, rodando no GitHub a cada envio) e em uso com os dados reais do comércio. Próximos passos: conferir se os repasses das maquininhas que caem no extrato batem com as vendas menos as taxas, e um lugar só para importar todos os arquivos.
 
 ![Visão geral no notebook](docs/prints/notebook-visao-geral.png)
 
