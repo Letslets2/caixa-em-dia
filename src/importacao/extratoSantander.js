@@ -1,11 +1,15 @@
-// extratoSantander.js: lê o extrato da conta PJ do Santander (CSV) e sugere o que cada
+// extratoSantander.js: lê o extrato da conta PJ do Santander (CSV ou Excel) e sugere o que cada
 // lançamento é. Só lê e sugere; quem grava é o extratoServico, depois da pessoa conferir.
 //
-// O arquivo: Latin-1, separador ";", valores com aspas. A 1ª linha tem agência e conta,
-// depois uma linha vazia e o cabeçalho: Data;Histórico;Documento;Valor (R$);Saldo (R$).
+// Os dois formatos têm o mesmo conteúdo: a 1ª linha tem agência e conta, depois uma linha vazia
+// e o cabeçalho Data | Histórico | Documento | Valor (R$) | Saldo (R$).
+// - CSV: Latin-1, separador ";", valores como texto ("1.234,56").
+// - Excel (.xlsx): histórico em maiúsculas, valores como número (1234.56).
+// O mesmo lançamento tem a mesma "impressão" nos dois formatos (ver lerExtratoSantander).
 
 const crypto = require('crypto');
 const { decodificar, lerCsv, normalizarColuna, centavos, dataIso } = require('./csv');
+const { ehZip, lerPlanilha, numeroParaTextoBr, dataDoExcel } = require('./xlsx');
 const { ErroDeValidacao } = require('../erros');
 const { CATEGORIA_BANCO } = require('../db');
 
@@ -30,19 +34,39 @@ function descricaoDoHistorico(historico) {
   return limpo.slice(0, 120) || 'Lançamento do extrato';
 }
 
+const ERRO_FORMATO = 'não parece o extrato do Santander (CSV ou Excel com as colunas Data, Histórico e Valor)';
+const ehCabecalho = (texto) => texto.includes('HISTORICO') && texto.includes('VALOR (R$)');
+
+// CSV -> { inicio, registros: [{ DATA, HISTORICO, DOCUMENTO, 'VALOR (R$)', 'SALDO (R$)' }] }
+function registrosDoCsv(nome, bytes) {
+  const linhas = decodificar(bytes).split(/\r?\n/);
+  const inicio = linhas.findIndex((linha) => ehCabecalho(normalizarColuna(linha)));
+  if (inicio === -1) throw new ErroDeValidacao([`${nome}: ${ERRO_FORMATO}`]);
+  return { inicio, registros: lerCsv(linhas.slice(inicio).join('\n')).linhas };
+}
+
+// Excel -> os mesmos registros do CSV, com os números já no formato brasileiro ("1234,56").
+function registrosDoExcel(nome, bytes) {
+  const linhas = lerPlanilha(nome, bytes);
+  const inicio = linhas.findIndex((linha) => ehCabecalho(linha.map(normalizarColuna).join('|')));
+  if (inicio === -1) throw new ErroDeValidacao([`${nome}: ${ERRO_FORMATO}`]);
+  const colunas = linhas[inicio].map(normalizarColuna);
+  const registros = linhas.slice(inicio + 1)
+    .filter((linha) => linha.some((celula) => celula.trim() !== ''))
+    .map((linha) => {
+      const r = Object.fromEntries(colunas.map((coluna, i) => [coluna, (linha[i] ?? '').trim()]));
+      r.DATA = dataDoExcel(r.DATA ?? '');
+      r['VALOR (R$)'] = numeroParaTextoBr(r['VALOR (R$)'] ?? '');
+      r['SALDO (R$)'] = numeroParaTextoBr(r['SALDO (R$)'] ?? '');
+      return r;
+    });
+  return { inicio, registros };
+}
+
 // Bytes -> { periodo, lancamentos: [{ indice, data, historico, documento, valor_centavos, impressao }] }
 // valor_centavos: positivo = entrou na conta; negativo = saiu.
 function lerExtratoSantander(nome, bytes) {
-  const linhas = decodificar(bytes).split(/\r?\n/);
-  const inicio = linhas.findIndex((linha) => {
-    const cabecalho = normalizarColuna(linha);
-    return cabecalho.includes('HISTORICO') && cabecalho.includes('VALOR (R$)');
-  });
-  if (inicio === -1) {
-    throw new ErroDeValidacao([`${nome}: não parece o extrato do Santander em CSV (falta a linha Data;Histórico;Valor)`]);
-  }
-
-  const { linhas: registros } = lerCsv(linhas.slice(inicio).join('\n'));
+  const { inicio, registros } = ehZip(bytes) ? registrosDoExcel(nome, bytes) : registrosDoCsv(nome, bytes);
   const erros = [];
   const lancamentos = [];
   const vistas = new Map(); // impressões iguais no mesmo arquivo ganham um número de ordem
@@ -57,7 +81,9 @@ function lerExtratoSantander(nome, bytes) {
     }
     if (valor === 0) return;
 
-    const base = [data, historico, r.DOCUMENTO ?? '', valor, r['SALDO (R$)'] ?? ''].join('|');
+    // Impressão: campos comparáveis entre CSV e Excel (histórico sem acento e em maiúsculas,
+    // saldo em centavos), para o mesmo lançamento não entrar duas vezes se mudar o formato.
+    const base = [data, normalizarColuna(historico), (r.DOCUMENTO ?? '').trim(), valor, centavos(r['SALDO (R$)']) ?? ''].join('|');
     const repeticao = vistas.get(base) ?? 0;
     vistas.set(base, repeticao + 1);
     const impressao = crypto.createHash('sha256').update(`${base}|${repeticao}`).digest('hex').slice(0, 32);

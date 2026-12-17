@@ -3,6 +3,7 @@
 const { criarApiLogada, comItem } = require('./ajuda');
 const { hoje, somarDias } = require('../src/utils/datas');
 const { CATEGORIA_BANCO } = require('../src/db');
+const { extratoXlsx } = require('./ajudaXlsx');
 
 let api;
 beforeEach(async () => { api = await criarApiLogada(); });
@@ -20,6 +21,16 @@ function extrato(linhas) {
   });
   const texto = ['AGENCIA;"0000";CONTA;"000000000"', '', 'ID_CONCILIAÇÃO;Data;Histórico;Documento;Valor (R$);Saldo (R$)', ...corpo].join('\r\n');
   return { nome: 'extrato-exemplo.csv', conteudo_base64: Buffer.from(texto, 'latin1').toString('base64') };
+}
+
+// O mesmo extrato no Excel, como o Santander manda pelo botão "Excel": histórico em maiúsculas e números.
+function extratoExcel(linhas) {
+  let saldo = 100000;
+  const planilha = extratoXlsx(linhas.map(([data, historico, valor, documento = '']) => {
+    saldo += valor;
+    return [br(data), historico, documento, valor, saldo];
+  }));
+  return { nome: 'extrato-exemplo.xlsx', conteudo_base64: planilha.toString('base64') };
 }
 
 const ONTEM = daquiA(-1);
@@ -120,6 +131,26 @@ describe('POST /extrato', () => {
     const reimportado = await api.post('/extrato').send({ arquivo });
     expect(reimportado.body).toMatchObject({ ja_importados: 9, contas_pagas: 0, despesas_criadas: 0 });
     expect((await api.get('/despesas')).body).toHaveLength(despesas.length);
+  });
+
+  it('extrato em Excel: o que já veio pelo CSV não entra de novo, e a memória vale nos dois formatos', async () => {
+    const csv = extrato(linhasBase);
+    const gas = await decisao(csv, 'Pix Enviado GAS EXEMPLO');
+    const boleto = await decisao(csv, 'Pagamento De Boleto Outros Bancos DISTRIBUIDORA EXEMPLO');
+    const importado = await api.post('/extrato').send({ arquivo: csv, decisoes: [
+      { indice: gas.indice, acao: 'despesa', tipo: 'trabalho', categoria: 'Gás' },
+      { indice: boleto.indice, acao: 'ignorar' },
+    ] });
+    expect(importado.status).toBe(200);
+
+    const hojeGas = [hoje(), 'Pix Enviado GAS EXEMPLO', -9000];
+    const { status, body } = await api.post('/extrato/previa').send({ arquivo: extratoExcel([...linhasBase, hojeGas]) });
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ lancamentos: 10, ja_importados: 9 });
+    expect(body.itens).toHaveLength(1);
+    expect(body.itens[0]).toMatchObject({ historico: 'PIX ENVIADO GAS EXEMPLO', valor_centavos: -9000 });
+    expect(body.itens[0].sugestao).toMatchObject({ acao: 'despesa', categoria: 'Gás', origem: 'memoria' });
   });
 
   it('extrato seguinte: lembra "não é venda" e a categoria, e soma os Pix de um dia que já tinha sido importado', async () => {

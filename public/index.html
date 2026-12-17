@@ -300,10 +300,10 @@
            as contas a pagar ou viram despesas. Prévia primeiro, com as sugestões para conferir. -->
       <form id="form-extrato" class="cartao" novalidate>
         <h3 class="subtitulo-caixa">Importar extrato do banco</h3>
-        <p class="dica">Extrato da conta do Santander em CSV. Os Pix recebidos viram o Pix na conta de cada dia; as saídas
+        <p class="dica">Extrato da conta do Santander, em Excel ou CSV. Os Pix recebidos viram o Pix na conta de cada dia; as saídas
           pagam as contas a pagar ou viram despesas. Importar de novo (ou um extrato que repete dias) não duplica.</p>
-        <label for="extrato-arquivo">Arquivo CSV</label>
-        <input id="extrato-arquivo" type="file" accept=".csv,text/csv">
+        <label for="extrato-arquivo">Arquivo do extrato (Excel ou CSV)</label>
+        <input id="extrato-arquivo" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
         <p class="ia-situacao" id="extrato-situacao" aria-live="polite"></p>
         <ul class="erro" id="erro-extrato" hidden></ul>
         <div id="extrato-previa" hidden>
