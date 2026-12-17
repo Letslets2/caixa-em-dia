@@ -1281,6 +1281,7 @@
   }
 
   // O que fazer com uma saída: pagar uma conta a pagar, virar despesa de uma categoria ou ignorar.
+  // contas: só as que vencem perto da data da saída (o servidor já manda filtradas).
   function seletorDaSaida(item, contas) {
     const select = criar('select', 'item-categoria');
     select.setAttribute('aria-label', `O que é: ${item.historico}`);
@@ -1343,7 +1344,7 @@
     $('extrato-bloco-saidas').hidden = saidas.length === 0;
     $('extrato-saidas').replaceChildren(...saidas.map((item) => {
       const li = criar('li', 'item-extrato');
-      li.append(textoDoLancamento(item), seletorDaSaida(item, previa.contas));
+      li.append(textoDoLancamento(item), seletorDaSaida(item, item.contas ?? []));
       return li;
     }));
   }

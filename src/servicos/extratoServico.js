@@ -27,7 +27,11 @@ const ACOES_ENTRADA = ['venda', 'nao_e_venda', 'maquininha', 'ignorar'];
 const ACOES_SAIDA = ['pagar_conta', 'despesa', 'ignorar'];
 
 const ehCategoriaValida = (tipo, categoria) => TIPOS.includes(tipo) && CATEGORIAS[tipo].includes(categoria);
-const contaDe = (c) => ({ tipo: c.tipo, id: c.id, descricao: c.descricao, valor_centavos: c.valor_centavos });
+const contaDe = (c) => ({ tipo: c.tipo, id: c.id, descricao: c.descricao, valor_centavos: c.valor_centavos, vencimento: c.vencimento });
+// Um pagamento só pode quitar uma conta que vence perto dele: assim o pagamento de novembro
+// não "paga" a conta de dezembro do mesmo cartão. Conta sem dia certo (vencimento vazio) vale sempre.
+const contaPerto = (conta, data) => !conta.vencimento || Math.abs(diasEntre(conta.vencimento, data)) <= DIAS_PARA_ACHAR_A_CONTA;
+const dataBr = (iso) => iso.split('-').reverse().join('/');
 
 function criarExtratoServico({ repositorio, contasAPagarServico, despesasServico, faturasServico, contasFixasServico }) {
   function lerArquivo(arquivo) {
@@ -42,7 +46,7 @@ function criarExtratoServico({ repositorio, contasAPagarServico, despesasServico
     if (lembrado?.acao === 'conta_fixa') {
       // A conta do mês dessa conta fixa mais próxima da data do pagamento.
       const candidatas = fixasPendentes
-        .filter((m) => m.conta_fixa_id === lembrado.conta_fixa_id && !usadas.has(`conta_fixa:${m.id}`))
+        .filter((m) => m.conta_fixa_id === lembrado.conta_fixa_id && !usadas.has(`conta_fixa:${m.id}`) && contaPerto(m, lancamento.data))
         .sort((a, b) => Math.abs(diasEntre(lancamento.data, a.vencimento)) - Math.abs(diasEntre(lancamento.data, b.vencimento)));
       const conta = candidatas.length ? contas.find((c) => c.tipo === 'conta_fixa' && c.id === candidatas[0].id) : null;
       if (conta) return { acao: 'pagar_conta', conta: contaDe(conta), origem: 'memoria' };
@@ -54,7 +58,7 @@ function criarExtratoServico({ repositorio, contasAPagarServico, despesasServico
     if (lembrado?.acao === 'ignorar') return { acao: 'ignorar', origem: 'memoria' };
 
     const mesmoValor = contas.find((c) => c.valor_centavos === valor && !usadas.has(`${c.tipo}:${c.id}`)
-      && Math.abs(diasEntre(c.vencimento, lancamento.data)) <= DIAS_PARA_ACHAR_A_CONTA);
+      && c.vencimento && contaPerto(c, lancamento.data));
     if (mesmoValor) return { acao: 'pagar_conta', conta: contaDe(mesmoValor), origem: 'valor' };
 
     return sugerirPeloHistorico(lancamento);
@@ -126,8 +130,10 @@ function criarExtratoServico({ repositorio, contasAPagarServico, despesasServico
       ...resumir(extrato, lancamentos, acaoDe),
       pix_por_dia: await pixPorDia(lancamentos, acaoDe),
       // A tela não precisa dos já importados nem da chave interna.
+      // Cada saída leva só as contas que ela pode pagar (as que vencem perto da data dela).
       itens: lancamentos.filter((l) => l.situacao === 'novo').map(({ indice, data, historico, valor_centavos: v, sugestao }) => ({
         indice, data, historico, valor_centavos: v, sugestao,
+        ...(v < 0 && { contas: contas.filter((c) => contaPerto(c, data)).map(contaDe) }),
       })),
       contas: contas.map(contaDe),
     };
@@ -163,6 +169,11 @@ function criarExtratoServico({ repositorio, contasAPagarServico, despesasServico
         const conta = TIPOS_DE_CONTA.includes(tipo) && contas.find((c) => c.tipo === tipo && c.id === id);
         if (!conta) {
           erros.push(`${nome}: a conta escolhida não está mais pendente`);
+          continue;
+        }
+        if (!contaPerto(conta, l.data)) {
+          erros.push(`${nome}: a conta ${conta.descricao} vence em ${dataBr(conta.vencimento)}, longe deste pagamento`
+            + ` (só dá para ligar a uma conta que vence até ${DIAS_PARA_ACHAR_A_CONTA} dias antes ou depois)`);
           continue;
         }
         if (usadas.has(`${tipo}:${id}`)) {

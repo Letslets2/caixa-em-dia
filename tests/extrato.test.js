@@ -75,6 +75,29 @@ describe('POST /extrato/previa', () => {
     ]);
   });
 
+  it('só deixa ligar o pagamento a uma conta que vence perto dele (o de um mês não paga a do mês seguinte)', async () => {
+    const BOLETO = 'Pagamento De Boleto Outros Bancos DISTRIBUIDORA EXEMPLO';
+    await api.post('/despesas').send(comItem({
+      descricao: 'Bebidas do mês que vem', categoria: 'Bebidas', estabelecimento: 'Distribuidora Exemplo',
+      valor_centavos: 48210, forma_pagamento: 'boleto', vencimento: daquiA(28),
+    }));
+    const arquivo = extrato(linhasBase);
+
+    const item = await decisao(arquivo, BOLETO);
+    expect(item.sugestao).toEqual({ acao: 'escolher' }); // mesmo valor, mas vence um mês depois
+    expect(item.contas).toEqual([]);
+
+    const gas = await decisao(arquivo, 'Pix Enviado GAS EXEMPLO');
+    const { status, body } = await api.post('/extrato').send({ arquivo, decisoes: [
+      { indice: item.indice, acao: 'pagar_conta', conta: { tipo: 'boleto', id: 1 } },
+      { indice: gas.indice, acao: 'ignorar' },
+    ] });
+
+    expect(status).toBe(400);
+    expect(body.detalhes.join(' ')).toMatch(/Bebidas do mês que vem .*vence em .*longe deste pagamento/);
+    expect((await api.get('/despesas/1')).body.pago).toBe(false);
+  });
+
   it('recusa arquivo que não é extrato', async () => {
     const arquivo = { nome: 'x.csv', conteudo_base64: Buffer.from('a;b\n1;2').toString('base64') };
     const { status, body } = await api.post('/extrato/previa').send({ arquivo });
